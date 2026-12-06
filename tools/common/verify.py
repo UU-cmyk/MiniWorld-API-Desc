@@ -1,6 +1,10 @@
 """生成产物一致性校验：重新生成所有派生文件并与仓库现有文件逐字节比对。
 
 用于发现「源声明改了但忘了重新生成」的漂移。不修改任何文件。
+
+只校验**入库**的产物（docs/*/API.txt 与 MNEventTable.d.lua）。
+`out/merged.*.lua` 是构建中间产物且被 .gitignore 排除，新克隆的仓库里不存在，
+不参与校验——否则 verify 在干净仓库上必然失败，无法用于 CI。
 """
 
 from __future__ import annotations
@@ -12,8 +16,6 @@ from common.config import (
     API_20_FILE,
     API_30_FILE,
     DECLARATIONS_DIR,
-    MERGED_20_FILE,
-    MERGED_30_FILE,
     MULTIPLE_20_DIR,
     MULTIPLE_30_DIR,
     ORDER_20,
@@ -77,19 +79,18 @@ def _verify_event_table(version: str) -> VerifyItem:
 
 
 def verify_generated() -> VerifyResult:
-    """重新生成全部派生文件并比对，返回校验结果（不改磁盘）。"""
+    """重新生成全部入库产物并比对，返回校验结果（不改磁盘）。"""
     items: list[VerifyItem] = []
 
-    for version, folder, order, merged_file, api_file in (
-        ("2.0", MULTIPLE_20_DIR, ORDER_20, MERGED_20_FILE, API_20_FILE),
-        ("3.0", MULTIPLE_30_DIR, ORDER_30, MERGED_30_FILE, API_30_FILE),
+    for version, folder, order, api_file in (
+        ("2.0", MULTIPLE_20_DIR, ORDER_20, API_20_FILE),
+        ("3.0", MULTIPLE_30_DIR, ORDER_30, API_30_FILE),
     ):
         try:
             merged = _merge_in_memory(str(folder), order)
-            items.append(_compare(f"{version} merged", merged, merged_file))
             items.append(_compare(f"{version} API.txt", strip_annotations(merged), api_file))
         except Exception as e:  # noqa: BLE001
-            items.append(VerifyItem(name=f"{version} merged/API.txt", ok=False, detail=f"生成失败: {e}"))
+            items.append(VerifyItem(name=f"{version} API.txt", ok=False, detail=f"生成失败: {e}"))
         items.append(_verify_event_table(version))
 
     return VerifyResult(success=all(i.ok for i in items), items=items)

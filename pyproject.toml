@@ -6,7 +6,9 @@ requires-python = ">=3.12"
 dependencies = [
     "beautifulsoup4>=4.15.0",
     "requests>=2.34.2",
-    "typer>=0.27.2",
+    # 上限锁在 0.29 以下：0.29 起 typer 引入 pydantic/pydantic-core（二进制包），
+    # 本项目的 CLI 用不到，没必要为此增加依赖面与安装体积
+    "typer>=0.27.2,<0.29",
     "rich>=15.0.0",
     "loguru>=0.7.3",
     "click>=8.5.0",

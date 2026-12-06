@@ -65,6 +65,9 @@ ORDER_20: list[str] = [
     "MNDisPlayBoard",  # 显示板
     "MNSpawnport",  # 出生点
     "MNMapMark",  # 小地图
+    # 以下两个未参与业务分组，显式列在末尾（与旧的字母序兜底顺序一致）
+    "MNDeclaration",  # 全局声明（json/threadpool 等）
+    "MNEventTable",  # 事件参数表（生成产物）
 ]
 
 ORDER_30: list[str] = [
@@ -93,6 +96,9 @@ ORDER_30: list[str] = [
     "MNCustomUI",  # 自定义UI
     "MNGraphics",  # 图形
     "MNTimeline",  # 剧情动画
+    # 以下两个未参与业务分组，显式列在末尾（与旧的字母序兜底顺序一致）
+    "MNDeclaration",  # 全局声明（json/threadpool 等）
+    "MNEventTable",  # 事件参数表（生成产物）
 ]
 
 

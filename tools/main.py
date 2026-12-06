@@ -28,7 +28,6 @@ import typer
 from rich import box
 from rich.console import Console
 from rich.panel import Panel
-from rich.rule import Rule
 from rich.table import Table
 from typer.core import TyperGroup
 
@@ -76,11 +75,16 @@ console: Console = Console(highlight=False)
 SEP: str = "─" * 60
 
 
-def validate_choice(value: str, allowed: list[str], label: str) -> None:
-    """校验选项是否合法，否则抛出 typer.Exit"""
-    allowed_set: set[str] = set(allowed) | {"all"}
+def validate_choice(value: str, allowed: list[str], label: str, *, allow_all: bool = True) -> None:
+    """校验选项是否合法，否则抛出 typer.Exit
+
+    allow_all 仅对「支持批量」的命令开启；merge/desc/gen-event-table 是单版本命令，
+    若也接受 all，会静默落入 else 分支按另一个版本执行。
+    """
+    allowed_set: set[str] = set(allowed) | ({"all"} if allow_all else set())
     if value not in allowed_set:
-        typer.echo(f"错误: 无效的{label} '{value}'，可选: {', '.join(allowed + ['all'])}")
+        hint: str = ", ".join(allowed + (["all"] if allow_all else []))
+        typer.echo(f"错误: 无效的{label} '{value}'，可选: {hint}")
         raise typer.Exit(1)
 
 
@@ -419,7 +423,7 @@ def merge(
     ),
 ) -> None:
     """合并 declarations 目录下的声明文件"""
-    validate_choice(version, VERSIONS, "版本")
+    validate_choice(version, VERSIONS, "版本", allow_all=False)
     raise typer.Exit(run_merge_cmd(version))
 
 
@@ -433,7 +437,7 @@ def desc(
     ),
 ) -> None:
     """将合并后的声明转为 AI 描述文件"""
-    validate_choice(version, VERSIONS, "版本")
+    validate_choice(version, VERSIONS, "版本", allow_all=False)
     raise typer.Exit(run_desc_cmd(version))
 
 
@@ -460,7 +464,7 @@ def gen_event_table_cmd(
     ),
 ) -> None:
     """从事件源数据生成 MNEventTable.d.lua"""
-    validate_choice(version, VERSIONS, "版本")
+    validate_choice(version, VERSIONS, "版本", allow_all=False)
     raise typer.Exit(run_gen_event_table_cmd(version))
 
 
