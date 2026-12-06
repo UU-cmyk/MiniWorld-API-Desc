@@ -290,7 +290,8 @@
         </div>`;
 
         if (e.desc) {
-            html += `<div class="detail-section"><div class="detail-section-title">描述</div><div class="detail-desc markdown-body">${renderMarkdown(e.desc)}</div></div>`;
+            // ID 数据来自服务端，属于外部输入：按纯文本转义，不交给 markdown 渲染
+            html += `<div class="detail-section"><div class="detail-section-title">描述</div><div class="detail-desc result-desc">${escapeHtml(e.desc)}</div></div>`;
         }
 
         el.detailContent.innerHTML = html;

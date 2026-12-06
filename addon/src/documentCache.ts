@@ -37,9 +37,13 @@ export function getSnapshot(document: vscode.TextDocument): DocSnapshot {
         lines: source.split(/\r?\n/),
         slots: new Map(),
     };
+
+    // 重建前先删除同名键：Map 对已存在的键 set 不会刷新插入顺序，
+    // 不删的话正在编辑的文档会一直停在最旧位置，被当作最早插入项优先淘汰。
+    snapshots.delete(key);
     snapshots.set(key, snapshot);
 
-    // 简单 LRU：超出上限时删除最早插入项
+    // LRU：超出上限时删除最久未使用的项（按插入顺序淘汰）
     if (snapshots.size > MAX_DOCUMENTS) {
         const oldest = snapshots.keys().next().value;
         if (oldest !== undefined) {
