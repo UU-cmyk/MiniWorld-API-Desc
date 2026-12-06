@@ -5,8 +5,9 @@ import * as path from 'path';
 
 import * as vscode from 'vscode';
 
-import { buildClassCompletionItems, buildEventCompletionItems, findAnnotatedEventKeysForParam, findAnnotationInsertLine, findEventKeysForFunction, parseEventDefinitions, parseLuaEventDefinitions } from '../eventCompletion';
+import { buildClassCompletionItems, buildEventCompletionItems, findAnnotatedEventKeysForParam, findAnnotationInsertLine, findEnclosingFunctionInLines, findEventKeysForFunction, parseEventDefinitions, parseLuaEventDefinitions } from '../eventCompletion';
 import { parseLuaDeclarations } from '../apiSearch';
+import { parseEventInfoParams } from '../luaDoc';
 import { findScriptTableVariables, parseComponentMethods } from '../scriptTable';
 
 suite('Extension Test Suite', () => {
@@ -230,5 +231,66 @@ suite('Extension Test Suite', () => {
 		assert.strictEqual(objectItems.length, 1);
 		assert.strictEqual(objectItems[0].label, 'PlayerClickBlock');
 		assert.strictEqual(objectItems[0].detail, '当此玩家点击方块');
+	});
+
+	test('finds enclosing function by block depth, not by nearest declaration above', () => {
+		// 光标在函数体内：应命中该函数
+		const inside = [
+			'local s = {}',
+			'function s:onClick(e)',
+			'\tif e.x then',
+			'\t\tprint(e.blockid)',
+			'\tend',
+			'end',
+		];
+		assert.deepStrictEqual(findEnclosingFunctionInLines(inside, 3), { name: 's:onClick', params: ['e'], line: 1 });
+
+		// 光标在函数体外（end 之后）：不应误判到上方的函数
+		assert.strictEqual(findEnclosingFunctionInLines(inside, 6), null);
+		assert.strictEqual(findEnclosingFunctionInLines([...inside, 'print(e.x)'], 6), null);
+
+		// 嵌套函数：命中内层
+		const nested = [
+			'function outer(e)',
+			'\tlocal function inner(x)',
+			'\t\treturn x',
+			'\tend',
+			'\tprint(e.x)',
+			'end',
+		];
+		assert.deepStrictEqual(findEnclosingFunctionInLines(nested, 2), { name: 'inner', params: ['x'], line: 1 });
+		assert.deepStrictEqual(findEnclosingFunctionInLines(nested, 4), { name: 'outer', params: ['e'], line: 0 });
+
+		// for ... do 只算一个块，不应多算
+		const loop = ['function f(e)', '\tfor i = 1, 3 do', '\t\tprint(e.x)', '\tend', 'end'];
+		assert.deepStrictEqual(findEnclosingFunctionInLines(loop, 2), { name: 'f', params: ['e'], line: 0 });
+
+		// 注释/字符串里的关键字不参与配平
+		const withNoise = [
+			'function g(e)',
+			'\t-- end',
+			'\tlocal s = "end"',
+			'\tprint(e.x)',
+			'end',
+		];
+		assert.deepStrictEqual(findEnclosingFunctionInLines(withNoise, 3), { name: 'g', params: ['e'], line: 0 });
+
+		// 赋值形式声明
+		const assigned = ['M.onClick = function(e)', '\tprint(e.x)', 'end'];
+		assert.deepStrictEqual(findEnclosingFunctionInLines(assigned, 1), { name: 'M.onClick', params: ['e'], line: 0 });
+
+		// 顶层代码：无函数
+		assert.strictEqual(findEnclosingFunctionInLines(['print("hi")'], 0), null);
+	});
+
+	test('shares event param group parsing between search and completion', () => {
+		// 同一份 `{a:说明, x,y,z:说明}` 解析，搜索（luaDoc）与补全（eventCompletion）共用
+		assert.deepStrictEqual(
+			parseEventInfoParams('blockid:方块类型, x,y,z:事件位置'),
+			{ blockid: '方块类型', x: '事件位置', y: '事件位置', z: '事件位置' },
+		);
+		assert.deepStrictEqual(parseEventInfoParams(undefined), {});
+		assert.deepStrictEqual(parseEventInfoParams(''), {});
+		assert.deepStrictEqual(parseEventInfoParams('dummy:{说明里带逗号, 仍然只取到逗号前}'), { dummy: '{说明里带逗号' });
 	});
 });

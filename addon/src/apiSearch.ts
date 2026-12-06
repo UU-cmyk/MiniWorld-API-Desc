@@ -4,45 +4,18 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import Fuse from 'fuse.js';
 
-// 类型定义
+import {
+    parseJsonEventsContent,
+    parseLuaDocContent,
+    type ApiField,
+    type ApiItem,
+    type ApiParam,
+    type ApiReturn,
+    type DeclVersion,
+} from './luaDoc';
 
-/** API 参数 */
-export interface ApiParam {
-    name: string;
-    type: string;
-    desc: string;
-}
-
-/** API 返回值 */
-export interface ApiReturn {
-    type: string;
-    desc: string;
-}
-
-/** 枚举/事件字段 */
-export interface ApiField {
-    name: string;
-    type: string;
-    desc: string;
-}
-
-/** 搜索条目 */
-export interface ApiItem {
-    name: string;
-    kind: 'function' | 'enum' | 'event';
-    module: string;
-    version: '2.0' | '3.0';
-    description: string;
-    parameters: ApiParam[];
-    returns: ApiReturn[];
-    fields: ApiField[];
-    /** 原始文件路径，用于点击跳转 */
-    sourceFile: string;
-    /** 函数所在行号 */
-    sourceLine: number;
-    /** 类名前缀（如 Player:getPos 的 "Player"），undefined 表示非类方法 */
-    className?: string;
-}
+// 类型与解析实现集中在 luaDoc（纯函数模块，构建期脚本复用同一份逻辑）
+export type { ApiField, ApiItem, ApiParam, ApiReturn } from './luaDoc';
 
 /** ID 数据条目 */
 export interface IdEntry {
@@ -61,19 +34,6 @@ const ID_CACHE_TTL_MS = 10 * 24 * 60 * 60 * 1000;
 /** Worker 上可下载的 ID 分类 */
 const ID_DOWNLOAD_TYPES: IdCategory[] = ['item', 'actor', 'buff'];
 
-// 模块级正则常量（避免热路径中重复创建 RegExp）
-const RE_CLASS_LINE = /^---\s*@class (\w+)\s*@?(.*)$/;
-// 类型可能是 `any`、`EventInfo.TriggerEvent.GameStart`、`fun(event: T)`、`table {x: number}` 等，
-// 统一按「非空白字符 + 可选说明」解析，避免带点号/函数签名/结构体的类型被漏掉。
-const RE_FIELD_LINE = /^---\s*@field (\w+)\s+(\S+)(?:\s+@([\s\S]*))?$/;
-const RE_OTHER_ANNOTATION = /^---\s*@/;
-const RE_FUNC_LINE = /(?:function\s+(?:(\w+):)?(\w+)\s*\(|(\w+)\s*=\s*function\s*\()/;
-const RE_PARAM_FULL = /^---\s*@param (\w+)\s+(.+?)\s+@(.+)$/;
-const RE_PARAM_SIMPLE = /^---\s*@param (\w+)\s+(.+)$/;
-const RE_RETURN_FULL = /^---\s*@return (.+?)\s+@(.+)$/;
-const RE_RETURN_SIMPLE = /^---\s*@return (.+)$/;
-const RE_DESC_LINE = /^--- (.+)$/;
-
 // 模块级常量集合（避免每次搜索都新建 Set）
 const EXCLUDED_MODULES = new Set(['Event', 'EnumLib']);
 const HIDDEN_EVENT_PARENTS = new Set(['TriggerEvent', 'CurEventParam', 'ObjectEvent']);
@@ -85,192 +45,12 @@ const EMPTY_FIELDS: readonly ApiField[] = Object.freeze([]);
 /** Fuse 实例缓存上限（LRU） */
 const FUSE_CACHE_MAX = 6;
 
-// 解析器
+// 解析实现见 luaDoc.ts
 
-/**
- * 解析事件字段描述中的参数信息
- * 格式：描述文本 {param1:说明, param2:说明, ...}
- */
-function parseEventFieldDesc(raw: string): { cleanDesc: string; eventInfo: Record<string, string> | null } {
-    const braceStart = raw.lastIndexOf('{');
-    const braceEnd = raw.lastIndexOf('}');
-    if (braceStart === -1 || braceEnd <= braceStart) {
-        return { cleanDesc: raw, eventInfo: null };
-    }
-
-    const cleanDesc = raw.substring(0, braceStart).trim();
-    const paramsStr = raw.substring(braceStart + 1, braceEnd);
-    const eventInfo: Record<string, string> = {};
-
-    // 参数形如 `blockid:方块类型, x,y,z:事件位置`；分组名共享同一个说明
-    const paramRegex = /([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*:\s*([^,]*)/g;
-    let m: RegExpExecArray | null;
-    while ((m = paramRegex.exec(paramsStr)) !== null) {
-        const desc = m[2].trim();
-        for (const name of m[1].split(',')) {
-            const trimmed = name.trim();
-            if (trimmed) {
-                eventInfo[trimmed] = desc;
-            }
-        }
-    }
-
-    return { cleanDesc: cleanDesc || raw, eventInfo: Object.keys(eventInfo).length > 0 ? eventInfo : null };
-}
-
-/** 从 `.d.lua` 文件解析出所有 API 条目 */
-export async function parseLuaDeclarations(filePath: string, version: '2.0' | '3.0'): Promise<ApiItem[]> {
-    const items: ApiItem[] = [];
+/** 从 `.d.lua` 文件解析出所有 API 条目（IO 包装，解析逻辑见 luaDoc） */
+export async function parseLuaDeclarations(filePath: string, version: DeclVersion): Promise<ApiItem[]> {
     const content = await fs.promises.readFile(filePath, 'utf-8');
-    const lines = content.split(/\r?\n/);
-    const baseName = path.basename(filePath);
-    // 去掉前缀 "MN" 和后缀，作为模块名
-    const moduleName = baseName.replace(/\.d\.lua$/, '').replace(/^MN/, '');
-
-    // 解析枚举 / 事件（@class 块下的 @field）
-    const isEventFile = baseName === 'MNEvent.d.lua';
-    let i = 0;
-    while (i < lines.length) {
-        const classMatch = lines[i].match(RE_CLASS_LINE);
-        if (classMatch) {
-            const enumName = classMatch[1];
-            const classDesc = classMatch[2].trim();
-            const fields: ApiField[] = [];
-            let j = i + 1;
-            while (j < lines.length) {
-                const fieldMatch = lines[j].match(RE_FIELD_LINE);
-                if (fieldMatch) {
-                    const rawDesc = fieldMatch[3] ? fieldMatch[3].trim() : '';
-                    if (isEventFile) {
-                        // 解析 3.0 事件参数：描述 {param1:说明, param2:说明, ...}
-                        const parsed = parseEventFieldDesc(rawDesc);
-                        fields.push({
-                            name: fieldMatch[1],
-                            type: parsed.eventInfo ? 'event|' + JSON.stringify(parsed.eventInfo) : fieldMatch[2],
-                            desc: parsed.cleanDesc,
-                        });
-                    } else {
-                        fields.push({
-                            name: fieldMatch[1],
-                            type: fieldMatch[2],
-                            desc: rawDesc,
-                        });
-                    }
-                    j++;
-                } else if (RE_OTHER_ANNOTATION.test(lines[j].trim())) {
-                    // 其他注解，跳过
-                    j++;
-                } else {
-                    break;
-                }
-            }
-
-            if (fields.length > 0) {
-                const kind = baseName === 'MNEvent.d.lua' ? 'event' : 'enum';
-                items.push({
-                    name: enumName,
-                    kind,
-                    module: moduleName,
-                    version,
-                    description: classDesc || `${enumName} 枚举`,
-                    parameters: [],
-                    returns: [],
-                    fields,
-                    sourceFile: filePath,
-                    sourceLine: i + 1,
-                });
-            }
-            i = j;
-            continue;
-        }
-        i++;
-    }
-
-    // 解析函数 / 方法
-    i = 0;
-    while (i < lines.length) {
-        const line = lines[i];
-        const funcMatch = line.match(RE_FUNC_LINE);
-        if (funcMatch) {
-            const className = funcMatch[1]; // 类名（如 Player: 中的 Player）
-            const funcName = funcMatch[2] || funcMatch[3];
-            if (!funcName || funcName === 'function') { i++; continue; }
-
-            let description = '';
-            const params: ApiParam[] = [];
-            const returns: ApiReturn[] = [];
-
-            // 向上收集注释
-            let j = i - 1;
-            while (j >= 0 && lines[j].trim().startsWith('---')) {
-                const commentLine = lines[j].trim();
-
-                const paramMatch = commentLine.match(RE_PARAM_FULL);
-                if (paramMatch) {
-                    params.unshift({
-                        name: paramMatch[1],
-                        type: paramMatch[2],
-                        desc: paramMatch[3].trim(),
-                    });
-                    j--;
-                    continue;
-                }
-
-                const paramSimple = commentLine.match(RE_PARAM_SIMPLE);
-                if (paramSimple) {
-                    params.unshift({
-                        name: paramSimple[1],
-                        type: paramSimple[2],
-                        desc: '',
-                    });
-                    j--;
-                    continue;
-                }
-
-                const returnMatch = commentLine.match(RE_RETURN_FULL);
-                if (returnMatch) {
-                    returns.unshift({
-                        type: returnMatch[1],
-                        desc: returnMatch[2].trim(),
-                    });
-                    j--;
-                    continue;
-                }
-
-                const returnSimple = commentLine.match(RE_RETURN_SIMPLE);
-                if (returnSimple) {
-                    returns.unshift({ type: returnSimple[1], desc: '' });
-                    j--;
-                    continue;
-                }
-
-                // 纯描述行（自下而上遍历，向前插入以保持顺序）
-                const descMatch = commentLine.match(RE_DESC_LINE);
-                if (descMatch && !descMatch[1].startsWith('@') && !descMatch[1].startsWith('class ')) {
-                    const descLine = descMatch[1].trim();
-                    description = descLine + (description ? '\n' + description : '');
-                }
-                j--;
-            }
-
-            items.push({
-                name: funcName,
-                kind: 'function',
-                module: moduleName,
-                className: className || undefined,
-                version,
-                description,
-                parameters: params,
-                returns,
-                fields: [],
-                sourceFile: filePath,
-                sourceLine: i + 1,
-            });
-        }
-        i++;
-    }
-
-    return items;
+    return parseLuaDocContent(content, path.basename(filePath), filePath, version);
 }
 
 /** 扫描整个目录，解析所有 API */
@@ -359,87 +139,10 @@ function buildTypeRefMap(items: ApiItem[]): Map<string, Array<{ parentName: stri
     return refMap;
 }
 
-/** 解析事件 JSON 文件（按第二个点号前的部分分组，如 "Game.AnyPlayer.EnterGame" → "Game.AnyPlayer"） */
-async function parseJsonEvents(filePath: string, version: '2.0' | '3.0'): Promise<ApiItem[]> {
-    const items: ApiItem[] = [];
+/** 解析事件 JSON 文件（IO 包装，解析逻辑见 luaDoc） */
+async function parseJsonEvents(filePath: string, version: DeclVersion): Promise<ApiItem[]> {
     const raw = await fs.promises.readFile(filePath, 'utf-8');
-    const parsed = JSON.parse(raw) as Record<string, { desc?: string; event_info?: Record<string, string> }>;
-
-    // 按第二个点号前的部分分组
-    const groups = new Map<string, {
-        subEvents: Array<{ name: string; desc: string; event_info: Record<string, string> }>;
-    }>();
-
-    for (const [eventName, def] of Object.entries(parsed)) {
-        const firstDot = eventName.indexOf('.');
-        const secondDot = firstDot > 0 ? eventName.indexOf('.', firstDot + 1) : -1;
-
-        // 仅 >=2 个点号才分组，否则保持扁平
-        if (secondDot > 0) {
-            const groupName = eventName.substring(0, secondDot);
-            const subName = eventName.substring(secondDot + 1);
-            if (!groups.has(groupName)) {
-                groups.set(groupName, { subEvents: [] });
-            }
-            groups.get(groupName)!.subEvents.push({
-                name: subName,
-                desc: def.desc ?? '',
-                event_info: def.event_info ?? {},
-            });
-        } else {
-            // 0 或 1 个点号 → 独立条目
-            const module = firstDot > 0 ? eventName.substring(0, firstDot) : 'Event';
-            const fields: ApiField[] = [];
-            if (def.event_info) {
-                for (const [pn, pd] of Object.entries(def.event_info)) {
-                    fields.push({ name: pn, type: 'any', desc: pd });
-                }
-            }
-            items.push({
-                name: eventName,
-                kind: 'event',
-                module,
-                version,
-                description: def.desc ?? '',
-                parameters: [],
-                returns: [],
-                fields,
-                sourceFile: filePath,
-                sourceLine: -1,
-            });
-        }
-    }
-
-    for (const [groupName, group] of groups.entries()) {
-        const dotIdx = groupName.indexOf('.');
-        const module = dotIdx > 0 ? groupName.substring(0, dotIdx) : 'Event';
-
-        // 将子事件数据以 event| 编码序列化到 field.type，供 detail 页使用
-        const fieldsWithData: ApiField[] = group.subEvents.map(se => ({
-            name: se.name,
-            type: se.event_info && Object.keys(se.event_info).length > 0
-                ? 'event|' + JSON.stringify(se.event_info)
-                : 'event',
-            desc: se.desc,
-        }));
-
-        const groupDesc = group.subEvents.map(se => se.desc).filter(Boolean).join('；') || `${groupName} 事件组`;
-
-        items.push({
-            name: groupName,
-            kind: 'event',
-            module,
-            version,
-            description: groupDesc,
-            parameters: [],
-            returns: [],
-            fields: fieldsWithData,
-            sourceFile: filePath,
-            sourceLine: -1,
-        });
-    }
-
-    return items;
+    return parseJsonEventsContent(raw, filePath, version);
 }
 
 /** 构建事件详情字段列表，将 event| 编码的子事件参数展开为缩进条目 */

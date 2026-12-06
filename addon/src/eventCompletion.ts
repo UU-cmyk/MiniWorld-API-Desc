@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 
 import { COMPLETION_MODE_SETTING, getCompletionMode, type CompletionMode } from './completionMode';
 import { cached, linesOf, sourceOf } from './documentCache';
+import { parseEventInfoParams } from './luaDoc';
 
 /** 事件定义文件 */
 const EVENT_DEFINITIONS_FILE_20 = path.join('declarations', '2.0', 'MNEvent.d.json');
@@ -104,27 +105,6 @@ function parseLuaDefinitions(raw: string): Map<string, EventDefinition> {
     return definitions;
 }
 
-/** 解析 LuaDoc `@field` 的 `{name:说明, x,y,z:说明}` 形式参数列表 */
-function parseEventInfoParams(rawParams: string | undefined): Record<string, string> {
-    const eventInfo: Record<string, string> = {};
-    if (!rawParams) {
-        return eventInfo;
-    }
-
-    // 参数形如 `blockid:方块类型, x,y,z:事件位置`；分组名共享同一个说明
-    const paramRe = /([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*:\s*([^,]*)/g;
-    for (const match of rawParams.matchAll(paramRe)) {
-        const value = match[2].trim();
-        for (const name of match[1].split(',')) {
-            const trimmed = name.trim();
-            if (trimmed) {
-                eventInfo[trimmed] = value;
-            }
-        }
-    }
-    return eventInfo;
-}
-
 /**
  * 从整份源码中反查某个命名回调注册到了哪些事件。
  * - 3.0：`AddEvent/AddTriggerEvent(TriggerEvent.X, callback)`
@@ -156,25 +136,77 @@ export function findEventKeysForFunction(source: string, functionName: string): 
     return Array.from(keys);
 }
 
+/** 函数声明行：`function A:b(...)` / `local function c(...)` / `d = function(...)` /
+ *  `t.e = function(...)`。匿名 `function(...)` 不匹配（无名字，无法反查事件）。 */
+const FUNCTION_DECL_RE =
+    /^\s*(?:(?:local\s+)?function\s+([\w.:]+)\s*\(([^)]*)\)|([\w.:]+)\s*=\s*function\s*\(([^)]*)\))/;
+
+/** 块级结束关键字（`end` / `until`），按整词匹配，避免误伤 identifier */
+const BLOCK_CLOSE_RE = /\b(?:end|until)\b/g;
+/** 块级开始关键字：`function` / `if` / `do` / `repeat`。
+ *  `for ... do` 与 `while ... do` 只算其中的 `do`，因此这里不计 `for` / `while`；
+ *  `if ... then` 只算 `if`，不计 `then`。 */
+const BLOCK_OPEN_RE = /\b(?:function|if|do|repeat)\b/g;
+
+/** 去掉行内注释与字符串字面量，避免把 `-- end` / `"end"` 计进块配平 */
+function stripCommentsAndStrings(line: string): string {
+    return line
+        .replace(/--\[(=*)\[[\s\S]*?\]\1\]/g, ' ')
+        .replace(/--.*$/, '')
+        .replace(/"(?:[^"\\]|\\.)*"/g, '""')
+        .replace(/'(?:[^'\\]|\\.)*'/g, "''");
+}
+
+/** 统计一行里的块开启/关闭数量 */
+function countBlocks(line: string): { opens: number; closes: number } {
+    const code = stripCommentsAndStrings(line);
+    const opens = code.match(BLOCK_OPEN_RE)?.length ?? 0;
+    const closes = code.match(BLOCK_CLOSE_RE)?.length ?? 0;
+    return { opens, closes };
+}
+
+/**
+ * 纯函数版本：在给定行数组中找出包含 `line` 的最内层 `function` 声明。
+ *
+ * 实现为向上扫描并维护「未闭合块」计数：向上遇到 `end`/`until` 说明下方
+ * 有块闭合，计数 +1；遇到 `function`/`if`/`do`/`repeat` 说明该行开启了块，
+ * 计数 -1。计数一旦为负，说明该行的块把光标包在里面；此时若该行是函数声明，
+ * 即为最内层函数。这样光标在函数体外时不会误判到上方的函数。
+ */
+export function findEnclosingFunctionInLines(
+    lines: readonly string[],
+    line: number,
+): { name: string; params: string[]; line: number } | null {
+    let unclosed = 0;
+    for (let lineNo = Math.min(line, lines.length - 1); lineNo >= 0; lineNo--) {
+        const text = lines[lineNo];
+        const { opens, closes } = countBlocks(text);
+        unclosed += closes - opens;
+
+        if (unclosed < 0) {
+            const match = FUNCTION_DECL_RE.exec(text);
+            if (!match) {
+                continue;
+            }
+            // 两种声明形式各占一组捕获：function name(...) 或 name = function(...)
+            const fnName = match[1] ?? match[3];
+            const rawParams = match[2] ?? match[4] ?? '';
+            const params = rawParams.split(',').map(part => {
+                const name = /^\s*([A-Za-z_]\w*)/.exec(part);
+                return name ? name[1] : '';
+            }).filter(Boolean);
+            return { name: fnName, params, line: lineNo };
+        }
+    }
+    return null;
+}
+
 /** 找到光标所在（最近的）命名函数及其参数名 */
 function findEnclosingFunction(
     document: vscode.TextDocument,
     position: vscode.Position,
 ): { name: string; params: string[]; line: number } | null {
-    for (let lineNo = position.line; lineNo >= 0; lineNo--) {
-        const match = /^\s*(?:local\s+)?function\s+([\w.:]+)\s*\(([^)]*)\)/.exec(
-            document.lineAt(lineNo).text,
-        );
-        if (!match) {
-            continue;
-        }
-        const params = match[2].split(',').map(part => {
-            const name = /^\s*([A-Za-z_]\w*)/.exec(part);
-            return name ? name[1] : '';
-        }).filter(Boolean);
-        return { name: match[1], params, line: lineNo };
-    }
-    return null;
+    return findEnclosingFunctionInLines(linesOf(document), position.line);
 }
 
 /** 找到函数注解应插入的行（已有连续 --- 注释则插在注释块末尾） */
