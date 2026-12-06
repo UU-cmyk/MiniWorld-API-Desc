@@ -1,0 +1,19 @@
+# 注意：vsce 以 package.json 所在目录（addon/）为包根读取本文件，
+# 因此这里的路径均相对于 addon/，而非仓库根。
+
+# 源码与构建中间产物
+src/**
+scripts/**
+out/test/**
+**/*.map
+tsconfig.json
+tsconfig.test.json
+eslint.config.mjs
+.vscode-test.mjs
+.vscode-test/**
+package-lock.json
+
+# 依赖：fuse.js 已由 esbuild 打包进 out/extension.js，
+# marked 由 scripts/vendor.mjs 复制到 webview/vendor/marked.umd.js，
+# 因此运行期不再需要 node_modules，整个目录不随扩展分发。
+node_modules/**

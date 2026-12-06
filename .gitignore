@@ -164,3 +164,13 @@ dist
 !.env.example
 .wrangler/
 wrangler.jsonc
+# 打包时由 scripts/vendor.mjs 生成的 webview 静态依赖
+addon/webview/vendor/
+
+# 打包时由 tools/pack.py 临时复制的资源（异常中断可能残留）
+addon/declarations/
+addon/img/
+addon/LICENSE
+
+# WorkBuddy 本地记忆/临时工作区
+.workbuddy/

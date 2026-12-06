@@ -92,9 +92,9 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "compile": "esbuild src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node20 --sourcemap",
+    "compile": "node scripts/vendor.mjs && esbuild src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node20 --sourcemap",
     "compile:test": "tsc -p tsconfig.test.json",
-    "watch": "esbuild src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node20 --sourcemap --watch",
+    "watch": "node scripts/vendor.mjs && esbuild src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node20 --sourcemap --watch",
     "typecheck": "tsc --noEmit",
     "pretest": "npm run compile && npm run compile:test && npm run lint",
     "lint": "eslint src",
@@ -102,7 +102,8 @@
     "install:worker": "cd ../server && npm install",
     "build:worker": "cd ../server && npm run build",
     "deploy:worker": "cd ../server && wrangler deploy",
-    "dev:worker": "cd ../server && wrangler dev"
+    "dev:worker": "cd ../server && wrangler dev",
+    "vendor": "node scripts/vendor.mjs"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
@@ -112,6 +113,8 @@
     "@vscode/test-electron": "^3.0.0",
     "esbuild": "^0.28.1",
     "eslint": "^10.8.0",
+    "fuse.js": "^7.5.0",
+    "marked": "^18.0.6",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.61.1"
   },
@@ -121,9 +124,5 @@
   },
   "extensionDependencies": [
     "sumneko.lua"
-  ],
-  "dependencies": {
-    "fuse.js": "^7.5.0",
-    "marked": "^18.0.6"
-  }
+  ]
 }

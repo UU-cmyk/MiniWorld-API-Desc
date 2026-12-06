@@ -20,7 +20,6 @@ from typing import Sequence
 import typer
 from rich.console import Console
 from rich.panel import Panel
-from rich.rule import Rule
 from rich.table import Table
 
 console = Console()
@@ -177,12 +176,13 @@ def main(
     shutil.copytree(source_declarations, addon_declarations)
     _print_step("已将 declarations/ 临时加入扩展打包目录")
 
-    # 临时复制 LICENSE 到扩展打包目录
+    # 临时复制 LICENSE / img 到扩展打包目录。
+    # 每次都以仓库根的资源为准覆盖，避免上次打包残留的旧图标/旧协议混进新包。
     license_copied = False
     img_copied = False
-    if addon_img.exists():
-        _print_warning("addon/img 已存在，跳过临时复制（直接使用现有资源）")
-    elif source_img.exists():
+    if source_img.exists():
+        if addon_img.exists():
+            shutil.rmtree(addon_img)
         shutil.copytree(source_img, addon_img)
         img_copied = True
         _print_step("已将 img/ 临时加入扩展打包目录")
