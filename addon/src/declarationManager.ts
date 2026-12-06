@@ -13,15 +13,10 @@ import {
 const LUA_CONFIG_SECTION = 'Lua';
 const LIBRARY_KEY = 'workspace.library';
 
-function getTypesDir20(context: vscode.ExtensionContext): string {
-    const siblingDir = path.resolve(context.extensionPath, '..', 'declarations', '2.0');
-    const bundledDir = path.resolve(context.extensionPath, 'declarations', '2.0');
-    return fs.existsSync(bundledDir) ? bundledDir : siblingDir;
-}
-
-function getTypesDir30(context: vscode.ExtensionContext): string {
-    const siblingDir = path.resolve(context.extensionPath, '..', 'declarations', '3.0');
-    const bundledDir = path.resolve(context.extensionPath, 'declarations', '3.0');
+function getTypesDir(context: vscode.ExtensionContext, version: '2.0' | '3.0'): string {
+    const bundledDir = path.resolve(context.extensionPath, 'declarations', version);
+    const siblingDir = path.resolve(context.extensionPath, '..', 'declarations', version);
+    // 打包后声明随扩展分发（bundled），开发态则位于仓库根目录的兄弟目录
     return fs.existsSync(bundledDir) ? bundledDir : siblingDir;
 }
 
@@ -151,9 +146,9 @@ async function migrateWorkspaceFolderSettings(): Promise<void> {
  * - 'off'：移除全局作用域中的 MiniWorld 声明
  * 同时清理工作区/工作区文件夹作用域中由旧版本插件写入的 `Lua.workspace.library` 条目。
  */
-async function ensureCompletionDeclarations(context: vscode.ExtensionContext, mode: CompletionMode, _prompt: boolean): Promise<void> {
-    const dir20 = getTypesDir20(context);
-    const dir30 = getTypesDir30(context);
+async function ensureCompletionDeclarations(context: vscode.ExtensionContext, mode: CompletionMode): Promise<void> {
+    const dir20 = getTypesDir(context, '2.0');
+    const dir30 = getTypesDir(context, '3.0');
     const luaConfig = vscode.workspace.getConfiguration(LUA_CONFIG_SECTION);
     const inspected = luaConfig.inspect<string[]>(LIBRARY_KEY);
 
@@ -223,8 +218,34 @@ function applyCompletionOnOpen(document: vscode.TextDocument, context: vscode.Ex
     if (mode === 'off') {
         return;
     }
-    // 打开文件时静默确保声明
-    void ensureCompletionDeclarations(context, mode, false);
+    runEnsureCompletionDeclarations(context, mode);
+}
+
+/**
+ * 声明同步的串行化入口：同一时刻只允许一个 ensure 在跑。
+ *
+ * `Lua.workspace.library` 是读-改-写，批量打开 lua 文件会并发触发本流程，
+ * 两个 ensure 同时读到旧数组再各自写回，后写者会覆盖前者的结果。
+ * 这里用一条 promise 链串行执行，并在结束时记录已应用的模式，
+ * 供 onDidOpenTextDocument 短路（避免每个文件都重跑一次）。
+ */
+let ensureChain: Promise<void> = Promise.resolve();
+let lastAppliedMode: CompletionMode | null = null;
+
+function runEnsureCompletionDeclarations(context: vscode.ExtensionContext, mode: CompletionMode): void {
+    if (lastAppliedMode === mode) {
+        return;
+    }
+    ensureChain = ensureChain
+        .then(() => ensureCompletionDeclarations(context, mode))
+        .then(() => {
+            lastAppliedMode = mode;
+        })
+        .catch(error => {
+            // 失败时清空记录，下次触发重试
+            lastAppliedMode = null;
+            console.warn('同步 MiniWorld 声明失败', error);
+        });
 }
 
 /**
@@ -244,13 +265,13 @@ export function registerDeclarationCommands(context: vscode.ExtensionContext): v
     void migrateWorkspaceFolderSettings();
 
     // 激活时立即按补全模式应用声明配置
-    void ensureCompletionDeclarations(context, getCompletionMode(), true);
+    runEnsureCompletionDeclarations(context, getCompletionMode());
 
     // 补全模式设置变化时自动应用声明配置
     disposables.push(
         vscode.workspace.onDidChangeConfiguration(e => {
             if (e.affectsConfiguration(COMPLETION_MODE_SETTING)) {
-                void ensureCompletionDeclarations(context, getCompletionMode(), true);
+                runEnsureCompletionDeclarations(context, getCompletionMode());
             }
         })
     );
@@ -324,9 +345,61 @@ export function registerDeclarationCommands(context: vscode.ExtensionContext): v
                 return;
             }
 
-            // 清除指定作用域的 miniworld.completion，设置变化会触发 ensureCompletionDeclarations
+            // 清除指定作用域的 miniworld.completion
             await config.update(COMPLETION_MODE_SETTING, undefined, selected.target);
+
+            // 清除后若已无任何作用域提供值，会回退到默认 '2.0' 并重新装上声明，
+            // 使「清除」看起来没生效。此时显式写入 'off'，保证补全确实关闭。
+            const effective = getEffectiveCompletionMode();
+            if (effective.mode !== 'off' && effective.scope === null) {
+                await config.update(COMPLETION_MODE_SETTING, 'off', selected.target);
+                lastAppliedMode = null; // 强制重新同步（移除声明）
+                runEnsureCompletionDeclarations(context, 'off');
+                vscode.window.showInformationMessage(
+                    `已关闭 ${scopeLabel(selected.target)} 的 MiniWorld UGC 补全（写入 off）`,
+                );
+                return;
+            }
+
             vscode.window.showInformationMessage(`已清除 ${scopeLabel(selected.target)} 的 MiniWorld UGC 补全设置`);
+        })
+    );
+
+    // 注册命令：从所有作用域彻底移除声明（卸载扩展前使用）
+    // 卸载后扩展目录被删除，残留的 Lua.workspace.library 会指向一个不存在的路径，
+    // LuaLS 每次启动都会报「目录不存在」；deactivate 区分不了「关闭窗口」和「卸载」，不能自动清，
+    // 因此提供一个显式命令：清掉三个作用域的库路径 + 各作用域的 miniworld.completion。
+    disposables.push(
+        vscode.commands.registerCommand('miniworld.removeDeclarations', async () => {
+            const confirmed = await vscode.window.showWarningMessage(
+                '将从全局 / 工作区 / 工作区文件夹中移除 MiniWorld 声明路径，并关闭自动加载。卸载扩展前执行可避免残留无效路径。',
+                { modal: true },
+                '移除',
+            );
+            if (confirmed !== '移除') { return; }
+
+            // 1. 清掉三个作用域里的声明目录条目（不动用户自己添加的其它库路径）
+            await ensureCompletionDeclarations(context, 'off');
+
+            // 2. 清掉各作用域的 miniworld.completion，否则下次打开 lua 文件会自动装回去
+            const config = vscode.workspace.getConfiguration();
+            const inspected = config.inspect<string>(COMPLETION_MODE_SETTING);
+            if (inspected?.globalValue !== undefined) {
+                await config.update(COMPLETION_MODE_SETTING, undefined, vscode.ConfigurationTarget.Global);
+            }
+            if (inspected?.workspaceValue !== undefined) {
+                await config.update(COMPLETION_MODE_SETTING, undefined, vscode.ConfigurationTarget.Workspace);
+            }
+            for (const folder of vscode.workspace.workspaceFolders ?? []) {
+                const folderConfig = vscode.workspace.getConfiguration(undefined, folder);
+                if (folderConfig.inspect<string>(COMPLETION_MODE_SETTING)?.workspaceFolderValue !== undefined) {
+                    await folderConfig.update(COMPLETION_MODE_SETTING, undefined, vscode.ConfigurationTarget.WorkspaceFolder);
+                }
+            }
+
+            // 记录已应用状态，避免后续打开 lua 文件立刻重新安装
+            lastAppliedMode = 'off';
+            vscode.window.showInformationMessage('已移除 MiniWorld 声明路径，现在可以安全卸载扩展了。');
         })
     );
 

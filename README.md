@@ -87,6 +87,7 @@ MiniWorld API Description 是一个 VS Code 扩展，主要用于：
 | :-: | :-: |
 | `MiniWorld API Description: 添加 MiniWorld UGC 声明` | 选择版本并设置 `miniworld.completion`，扩展自动同步声明 |
 | `MiniWorld API Description: 清除 MiniWorld UGC 补全` | 清除补全配置，关闭补全能力 |
+| `MiniWorld API Description: 移除 MiniWorld UGC 声明（卸载前使用）` | 一次性清理全局 / 工作区 / 工作区文件夹中的声明路径，避免卸载后 `Lua.workspace.library` 残留无效路径 |
 | `MiniWorld API Description: 打开 API 搜索` | 打开侧边栏 API 搜索视图 |
 | `MiniWorld API Description: 刷新 API 搜索索引` | 重新扫描声明文件并更新索引 |
 | `MiniWorld API Description: 清空 ID 数据缓存` | 清空缓存并重新下载 ID 数据 |
@@ -121,6 +122,9 @@ MiniWorld API Description 是一个 VS Code 扩展，主要用于：
 ```bash
 MiniWorld-API-Desc/
 ├── addon/  # VS Code 扩展源码
+│   ├── src/  # 扩展逻辑（声明管理 / 事件补全 / 脚本表 / API 搜索）
+│   ├── webview/  # 侧边栏搜索界面（vendor/ 为构建时生成的静态依赖）
+│   └── scripts/vendor.mjs  # 把 marked 复制到 webview/vendor
 ├── declarations/  # 2.0 / 3.0 声明源
 ├── docs/  # 文档与参考资料
 ├── tools/  # Python 工具脚本
@@ -131,6 +135,29 @@ MiniWorld-API-Desc/
 ├── LICENSE  # 许可证
 └── ...
 ```
+
+## 开发
+
+```bash
+# 扩展
+cd addon
+npm install
+npm run compile     # 会先执行 scripts/vendor.mjs，把 marked 复制到 webview/vendor
+npm run lint
+npm run typecheck
+npm test            # 需要 VS Code 测试宿主
+
+# Worker
+cd server
+npm install
+npm test
+
+# 生成产物漂移校验（改了 declarations/ 之后必须跑）
+uv sync
+uv run python tools/main.py verify
+```
+
+上述命令均已接入 CI（`.github/workflows/ci.yml`），提交/PR 时会自动执行。打包使用 `python tools/pack.py`。
 
 ## 注意事项
 

@@ -55,6 +55,10 @@
         "title": "MiniWorld API Description: 清除 MiniWorld UGC 补全"
       },
       {
+        "command": "miniworld.removeDeclarations",
+        "title": "MiniWorld API Description: 移除 MiniWorld UGC 声明（卸载前使用）"
+      },
+      {
         "command": "miniworld.apiSearch.focus",
         "title": "MiniWorld API Description: 打开 API 搜索"
       },
