@@ -375,3 +375,95 @@ describe("upload/download data key", () => {
 		expect(await kv.get("data:actor:actor_map")).not.toBeNull();
 	});
 });
+
+describe("token bootstrap hardening", () => {
+	async function prepareMailConfig(kv: FakeKV): Promise<void> {
+		await kv.put("admin_email", "admin@example.com");
+		await kv.put("resend_api_key", "fake-key");
+		await kv.put("resend_from", "from@example.com");
+	}
+
+	function resetHashRequest(): Request {
+		return new Request("http://example.com/api/generate-reset-hash", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({}),
+		});
+	}
+
+	it("allows the very first token to be issued without any authorization", async () => {
+		const kv = new FakeKV();
+		await prepareMailConfig(kv);
+
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async () => new Response(JSON.stringify({ ok: true }), { status: 200 })) as typeof fetch;
+		try {
+			const response = await worker.fetch(resetHashRequest(), { DESC_DATA: kv } as any, createExecutionContext());
+			expect(response.status).toBe(200);
+			expect(await kv.get("token_hash")).toBeTruthy();
+			// 置位后，后续再丢失 hash 也不会被当成首次初始化
+			expect(await kv.get("token_initialized")).toBe("1");
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("refuses to issue a token when token_hash vanished after initialization", async () => {
+		const kv = new FakeKV();
+		await prepareMailConfig(kv);
+		// 已初始化过，但 token_hash 被删/丢失
+		await kv.put("token_initialized", "1");
+
+		let mailSent = false;
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async () => {
+			mailSent = true;
+			return new Response(JSON.stringify({ ok: true }), { status: 200 });
+		}) as typeof fetch;
+		try {
+			const response = await worker.fetch(resetHashRequest(), { DESC_DATA: kv } as any, createExecutionContext());
+			expect(response.status).toBe(403);
+			expect(await kv.get("token_hash")).toBeNull();
+			// 拒绝路径不应触发发信
+			expect(mailSent).toBe(false);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+});
+
+describe("download caching", () => {
+	it("returns Cache-Control and a content ETag, and answers 304 for a matching If-None-Match", async () => {
+		const kv = new FakeKV();
+		await kv.put("data:item:item_map", JSON.stringify({ "1": { name: "apple" } }));
+		const envStub = { DESC_DATA: kv } as any;
+
+		const first = await worker.fetch(
+			new Request("http://example.com/api/download?type=item"),
+			envStub,
+			createExecutionContext(),
+		);
+		expect(first.status).toBe(200);
+		expect(first.headers.get("Cache-Control")).toBe("public, max-age=300");
+		const etag = first.headers.get("ETag");
+		expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
+		await first.text();
+
+		const second = await worker.fetch(
+			new Request("http://example.com/api/download?type=item", { headers: { "If-None-Match": etag! } }),
+			envStub,
+			createExecutionContext(),
+		);
+		expect(second.status).toBe(304);
+
+		// 内容变化后 ETag 必须变化，避免客户端拿到过期的 304
+		await kv.put("data:item:item_map", JSON.stringify({ "1": { name: "apple" }, "2": { name: "pear" } }));
+		const third = await worker.fetch(
+			new Request("http://example.com/api/download?type=item", { headers: { "If-None-Match": etag! } }),
+			envStub,
+			createExecutionContext(),
+		);
+		expect(third.status).toBe(200);
+		expect(third.headers.get("ETag")).not.toBe(etag);
+	});
+});

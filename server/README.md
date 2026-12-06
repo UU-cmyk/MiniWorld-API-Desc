@@ -31,6 +31,7 @@ npm install
 - `token_rotate_days`：自动轮换 token 的间隔天数（建议至少 30）
 - `admin_email_change_code`：待验证的管理员邮箱变更验证码（6 位数字，变更成功后自动清除）
 - `admin_email_change_code_time`：验证码生成时间，用于过期判断和发送频控
+- `token_initialized`：首次成功生成 token 后写入的标志位。存在该键时，即使 `token_hash` 丢失（被误删、迁移不完整）也不会再允许无鉴权生成新 token —— 需维护者确认后手动清除该键才能重新初始化
 - `cors_origin`：可选，CORS 允许的来源，默认 `*`（如需限定可设为如 `https://panel.example.com`）
 - `data:{type}:{type}_map`：上传的 JSON 数据，键名格式示例：`data:item:item_map`
 
@@ -81,7 +82,7 @@ https://your-worker.your-subdomain.workers.dev
 | 状态码 | 含义 |
 | --- | --- |
 | `400` | 参数缺失或格式错误 |
-| `403` | token 无效、未生成或已被轮换；管理员邮箱变更验证码无效或已过期 |
+| `403` | token 无效、未生成或已被轮换；服务已初始化但 `token_hash` 丢失；管理员邮箱变更验证码无效或已过期 |
 | `404` | 请求的资源不存在（下载） |
 | `413` | 请求体超过 16MB 限制 / 上传 payload 超过 8MB 限制 |
 | `429` | 操作过于频繁（写接口限流 / 发送验证码 / 轮换 token 限流） |
@@ -100,10 +101,11 @@ POST /api/generate-reset-hash
 
 - 生成一个新的随机 token
 - 计算 SHA-256 哈希并写入 KV
-- 更新 `token_replace_time`
+- 更新 `token_replace_time`，并置位 `token_initialized`
 - 通过 Resend 向管理员邮箱发送 token
 - 若当前存在未轮换的 token，需要提供该旧 token 才能完成轮换
 - 轮换后旧 token 立即失效；新 token 在轮换周期内可重复使用
+- 仅在**首次初始化**（`token_hash` 与 `token_initialized` 均不存在）时允许不带 token 调用；一旦初始化过，`token_hash` 丢失会直接返回 `403`，防止删掉哈希即获得重置权限
 
 请求体（可选）：
 
@@ -317,6 +319,8 @@ GET /api/download?type=item
 
 - 成功时返回 HTTP `200`，响应体为保存的原始 JSON 内容
 - `Content-Type: application/json`
+- `Cache-Control: public, max-age=300`：KV 无法主动 purge，上传新数据后该层最多陈旧 5 分钟
+- `ETag`：按响应内容计算的哈希；请求带上 `If-None-Match` 且内容未变时返回 `304`，省掉整包传输
 - 未找到对应数据时返回 HTTP `404`：
 
 ```json

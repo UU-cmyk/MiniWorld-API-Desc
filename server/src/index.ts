@@ -25,6 +25,12 @@ const DEFAULT_TOKEN_ROTATE_DAYS = 30;
 
 const CORS_CACHE_TTL_MS = 5 * 60 * 1000;
 
+// 下载接口缓存策略：KV 无法主动 purge，上传后该层最多陈旧 5 分钟
+const DOWNLOAD_CACHE_CONTROL = 'public, max-age=300';
+
+// 首次初始化标志：区分「从未生成过 token」与「token_hash 丢失」
+const TOKEN_INITIALIZED_KEY = 'token_initialized';
+
 const encoder = new TextEncoder();
 
 interface RateLimitRule {
@@ -111,17 +117,29 @@ async function handleGenerateResetHash(request: Request, env: Env): Promise<Resp
 	const body = bodyResult.body;
 	const providedToken = String(body?.token ?? body?.old_token ?? '');
 
-	const [currentTokenHash, currentTokenTime, rotateDays] = await Promise.all([
+	const [currentTokenHash, currentTokenTime, rotateDays, initialized] = await Promise.all([
 		getStoredTokenHash(env),
 		env.DESC_DATA.get('token_replace_time'),
 		getRotateDays(env),
+		env.DESC_DATA.get(TOKEN_INITIALIZED_KEY),
 	]);
 
 	if (isTokenChangeRateLimited(currentTokenTime)) {
 		return jsonResponse({ error: 'Token change is rate limited, please try again in 10 minutes' }, 429);
 	}
 
-	if (isTokenStillActive(currentTokenTime, rotateDays) && currentTokenHash) {
+	if (!currentTokenHash) {
+		// 正常情况下 token_hash 只会在首次初始化时缺失。若已完成初始化却读不到 hash，
+		// 说明 KV 数据被删/丢失 —— 此时绝不能无鉴权发新 token，否则「删掉 hash」本身
+		// 就成了一条拿到管理员权限的捷径。只能由维护者重置 KV 后重新初始化。
+		if (initialized) {
+			auditLog('token_rotate_denied', { reason: 'token_hash_missing', ip: getClientIp(request) });
+			return jsonResponse({
+				error: 'token_hash is missing but this service is already initialized; refusing to issue a new token without authorization',
+			}, 403);
+		}
+		auditLog('token_initialized', { ip: getClientIp(request) });
+	} else if (isTokenStillActive(currentTokenTime, rotateDays)) {
 		if (!providedToken) {
 			return jsonResponse({ error: 'Current token is still valid, provide the old token to rotate' }, 403);
 		}
@@ -145,6 +163,7 @@ async function handleGenerateResetHash(request: Request, env: Env): Promise<Resp
 	await Promise.all([
 		env.DESC_DATA.put('token_hash', tokenHash),
 		env.DESC_DATA.put('token_replace_time', new Date().toISOString()),
+		env.DESC_DATA.put(TOKEN_INITIALIZED_KEY, '1'),
 	]);
 
 	auditLog('token_rotated', { ip: getClientIp(request) });
@@ -369,9 +388,24 @@ async function handleDownload(request: Request, env: Env, url: URL): Promise<Res
 		return jsonResponse({ error: `${kind} ${data} not found` }, 404);
 	}
 
+	// 内容寻址 ETag：上传新内容后哈希变化，客户端条件请求可拿到 304 省掉整包传输。
+	// 扩展侧已有 10 天本地缓存，这里的 Cache-Control 主要让 Cloudflare 边缘和浏览器
+	// 挡住重复拉取；KV 无法主动 purge，所以用较短的 max-age 控制数据陈旧窗口。
+	const etag = `"${(await sha256Hex(stored)).slice(0, 32)}"`;
+	if (request.headers.get('if-none-match') === etag) {
+		return new Response(null, {
+			status: 304,
+			headers: { ETag: etag, 'Cache-Control': DOWNLOAD_CACHE_CONTROL },
+		});
+	}
+
 	return new Response(stored, {
 		status: 200,
-		headers: { 'Content-Type': 'application/json;charset=utf-8' },
+		headers: {
+			'Content-Type': 'application/json;charset=utf-8',
+			'Cache-Control': DOWNLOAD_CACHE_CONTROL,
+			ETag: etag,
+		},
 	});
 }
 
@@ -494,6 +528,14 @@ function getClientIp(request: Request): string | null {
 	return null;
 }
 
+/**
+ * 写接口滑动窗口限流（尽力而为）。
+ *
+ * 注意：读-改-写 `DESC_DATA` 不是原子操作，Workers KV 本身也是最终一致，
+ * 多个 isolate / POP 并发时计数会互相覆盖，高并发下这个上限会被击穿。
+ * 它的作用是挡住误操作和低成本的暴力重试，不是严格配额。
+ * 若将来需要硬限流，应改用 Durable Object 或 Cloudflare Rate Limiting API。
+ */
 async function isWriteRateLimited(request: Request, env: Env, route: string, token: string): Promise<boolean> {
 	const rule = WRITE_RATE_LIMITS[route];
 	if (!rule) {
@@ -549,16 +591,16 @@ function validateEmail(email: string): boolean {
 	return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
 }
 
-// 恒定时间字符串比较：无论命中位置如何，都遍历完整长度，避免时序侧信道泄露
+// 恒定时间字符串比较：遍历两者较长的那个长度，长度差异也计入 diff。
+// 不做「长度不等立即返回」，避免通过响应耗时泄漏密钥长度。
 function constantTimeEqual(a: string, b: string): boolean {
 	const aBytes = encoder.encode(a);
 	const bBytes = encoder.encode(b);
-	if (aBytes.length !== bBytes.length) {
-		return false;
-	}
-	let diff = 0;
-	for (let i = 0; i < aBytes.length; i++) {
-		diff |= aBytes[i] ^ bBytes[i];
+	const length = Math.max(aBytes.length, bBytes.length);
+	let diff = aBytes.length ^ bBytes.length;
+	for (let i = 0; i < length; i++) {
+		// 越界按 0 处理，保证循环次数只取决于较长的输入
+		diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
 	}
 	return diff === 0;
 }
@@ -656,13 +698,15 @@ function jsonResponse(body: unknown, status = 200): Response {
 	});
 }
 
-// 模块级缓存：同一 isolate 内避免每个请求都读一次 KV
-let corsOriginCache: { origin: string; expiresAt: number } | null = null;
+// 模块级缓存：同一 isolate + 同一 KV 绑定内避免每个请求都读一次 KV。
+// 按 KV 绑定对象取键（而非全局单值），避免不同环境/不同命名空间的配置互相串用。
+let corsOriginCache = new WeakMap<KVNamespace, { origin: string; expiresAt: number }>();
 
 async function getCorsOrigin(env: Env): Promise<string> {
 	const now = Date.now();
-	if (corsOriginCache && corsOriginCache.expiresAt > now) {
-		return corsOriginCache.origin;
+	const cached = corsOriginCache.get(env.DESC_DATA);
+	if (cached && cached.expiresAt > now) {
+		return cached.origin;
 	}
 
 	// 可通过 KV 键 cors_origin 配置允许的来源，默认 *
@@ -673,7 +717,7 @@ async function getCorsOrigin(env: Env): Promise<string> {
 		// KV 抖动时降级为通配，避免所有请求整体 5xx
 	}
 
-	corsOriginCache = { origin, expiresAt: now + CORS_CACHE_TTL_MS };
+	corsOriginCache.set(env.DESC_DATA, { origin, expiresAt: now + CORS_CACHE_TTL_MS });
 	return origin;
 }
 
@@ -724,6 +768,8 @@ async function handleScheduled(env: Env): Promise<void> {
 	await Promise.all([
 		env.DESC_DATA.put('token_hash', tokenHash),
 		env.DESC_DATA.put('token_replace_time', new Date().toISOString()),
+		// 自动轮换同样算完成初始化：此后 token_hash 丢失不得再走「首次无鉴权」路径
+		env.DESC_DATA.put(TOKEN_INITIALIZED_KEY, '1'),
 	]);
 
 	auditLog('token_rotated_auto', {});

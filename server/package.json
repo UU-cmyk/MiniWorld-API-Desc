@@ -1,12 +1,13 @@
 {
-  "name": "sever",
+  "name": "miniworld-api-desc-server",
   "version": "0.0.0",
   "private": true,
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "start": "wrangler dev",
-    "test": "vitest",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "cf-typegen": "wrangler types"
   },
   "devDependencies": {
