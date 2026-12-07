@@ -1,0 +1,54 @@
+name: Publish extension
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: marketplace-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: 发布到 VS Code Marketplace
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 校验 tag 与扩展版本一致
+        if: github.event_name == 'release'
+        run: |
+          version=$(jq -r .version addon/package.json)
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$tag" != "$version" ]; then
+            echo "tag '$tag' 与 addon/package.json 版本 '$version' 不一致" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: addon/package-lock.json
+
+      - run: npm ci
+        working-directory: addon
+
+      # 与 tools/pack.py 保持一致：声明文件、图标、LICENSE 在仓库根，
+      # 打包时需临时放进 addon/，否则发布出去的扩展会缺声明和图标。
+      - name: 暂存扩展资源
+        run: |
+          rm -rf addon/declarations addon/img
+          cp -r declarations addon/declarations
+          cp -r img addon/img
+          cp LICENSE addon/LICENSE
+
+      - name: vsce publish --oidc
+        run: npx --yes @vscode/vsce publish --oidc
+        working-directory: addon
