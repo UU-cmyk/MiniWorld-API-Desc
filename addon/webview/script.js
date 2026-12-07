@@ -319,6 +319,7 @@
             <span class="result-kind ${kindClass}">${kindLabel}</span>
             <span class="result-version ${verClass}">${d.version}</span>
             <span style="font-size:11px;opacity:0.6">${escapeHtml(d.module)}</span>
+            <button class="insert-btn detail-insert-btn" title="插入到编辑器光标处">插入代码</button>
             <button class="copy-btn detail-copy-btn" data-copy="${escapeHtml(detailCopyText)}" title="复制名称">${SVG.copy}</button>
         </div>`;
 
@@ -367,6 +368,20 @@
         const detailCopyBtn = el.detailContent.querySelector('.detail-copy-btn');
         if (detailCopyBtn) {
             detailCopyBtn.addEventListener('click', () => copyToClipboard(detailCopyText, detailCopyBtn));
+        }
+
+        const insertBtn = el.detailContent.querySelector('.detail-insert-btn');
+        if (insertBtn) {
+            insertBtn.addEventListener('click', () => {
+                vscode.postMessage({
+                    type: 'insert',
+                    name: d.name,
+                    kind: d.kind,
+                    className: d.className || '',
+                    parameters: (d.parameters || []).map(p => p.name),
+                });
+                showInsertFeedback(insertBtn);
+            });
         }
 
         ensureDetailResizeObserver();
@@ -538,6 +553,15 @@
         });
 
         renderPagination(state.currentPage, state.totalPages, (newPage) => doSearch(newPage));
+    }
+
+    function showInsertFeedback(btn) {
+        btn.textContent = '已插入';
+        btn.classList.add('inserted');
+        setTimeout(() => {
+            btn.textContent = '插入代码';
+            btn.classList.remove('inserted');
+        }, COPY_FEEDBACK_MS);
     }
 
     function copyToClipboard(text, btn) {

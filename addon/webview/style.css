@@ -1036,6 +1036,31 @@ body {
 }
 
 /* 📋 复制按钮 */
+.insert-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--fg);
+    font-size: 11px;
+    cursor: pointer;
+    line-height: 1.4;
+    margin-left: auto;
+    transition: opacity, background-color, transform 0.2s;
+}
+.insert-btn:hover {
+    background: rgba(128, 128, 128, 0.15);
+    transform: translateY(-1px);
+}
+.insert-btn.inserted {
+    color: #2ecc71;
+    border-color: #2ecc71;
+    background: rgba(46, 204, 113, 0.1);
+}
+
 .copy-btn {
     display: inline-flex;
     align-items: center;

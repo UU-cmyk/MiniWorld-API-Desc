@@ -6,7 +6,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 
 import { buildClassCompletionItems, buildEventCompletionItems, findAnnotatedEventKeysForParam, findAnnotationInsertLine, findEnclosingFunctionInLines, findEventKeysForFunction, parseEventDefinitions, parseLuaEventDefinitions } from '../eventCompletion';
-import { parseLuaDeclarations } from '../apiSearch';
+import { buildInsertSnippet, parseLuaDeclarations } from '../apiSearch';
 import { parseEventInfoParams } from '../luaDoc';
 import { findScriptTableVariables, parseComponentMethods } from '../scriptTable';
 
@@ -281,6 +281,30 @@ suite('Extension Test Suite', () => {
 
 		// 顶层代码：无函数
 		assert.strictEqual(findEnclosingFunctionInLines(['print("hi")'], 0), null);
+	});
+
+	test('builds insert snippet for function calls with parameter tab stops', () => {
+		// 类方法：className:name(...) + 参数 tab stop + $0 终位
+		assert.strictEqual(
+			buildInsertSnippet('setPos', 'function', 'Player', ['x', 'y', 'z']),
+			'Player:setPos(${1:x}, ${2:y}, ${3:z})$0',
+		);
+		// 全局函数无 className
+		assert.strictEqual(buildInsertSnippet('print', 'function', '', ['msg']), 'print(${1:msg})$0');
+		// 无参函数
+		assert.strictEqual(buildInsertSnippet('now', 'function', 'Game', []), 'Game:now()$0');
+	});
+
+	test('builds insert snippet for enum/event names and sanitizes odd params', () => {
+		assert.strictEqual(buildInsertSnippet('GameStart', 'event', 'TriggerEvent', []), 'GameStart');
+		assert.strictEqual(buildInsertSnippet('Player.ClickBlock', 'enum', '', []), 'Player.ClickBlock');
+		// 声明里的 param? / ... 等非标识符需清洗，避免污染 snippet 语法
+		assert.strictEqual(
+			buildInsertSnippet('f', 'function', '', ['a?', '...', '2bad', ' normal ', 'ok']),
+			'f(${1:a}, ${2:arg2}, ${3:arg3}, ${4:normal}, ${5:ok})$0',
+		);
+		// 空名称不生成片段
+		assert.strictEqual(buildInsertSnippet('', 'function', 'Player', []), '');
 	});
 
 	test('shares event param group parsing between search and completion', () => {

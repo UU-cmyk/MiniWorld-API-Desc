@@ -301,6 +301,36 @@ function searchItems(
     return { results, filtered };
 }
 
+/**
+ * 构造「一键插入」的 snippet 文本（纯函数，便于测试）：
+ * - 函数：带参数 tab stop 的调用骨架，如 `Player:setPos(${1:x}, ${2:y})$0`
+ * - 枚举 / 事件：名称本身（如 `TriggerEvent.GameStart`）
+ *
+ * 参数名来自声明文件，可能含 `param?` / `...` 等非标识符字符，
+ * 清洗后才能作为 snippet 占位符；无法清洗时用 argN。
+ */
+export function buildInsertSnippet(
+    name: string,
+    kind: string,
+    className: string,
+    paramNames: string[],
+): string {
+    if (!name) {
+        return '';
+    }
+    if (kind !== 'function') {
+        return name;
+    }
+
+    const args = paramNames.map((raw, index) => {
+        const cleaned = raw.trim().replace(/[^\w]/g, '');
+        const placeholder = /^[A-Za-z_]/.test(cleaned) ? cleaned : `arg${index + 1}`;
+        return `\${${index + 1}:${placeholder}}`;
+    });
+    const target = className ? `${className}:${name}` : name;
+    return `${target}(${args.join(', ')})$0`;
+}
+
 // Webview View Provider
 
 export class ApiSearchProvider implements vscode.WebviewViewProvider, vscode.Disposable {
@@ -640,11 +670,47 @@ export class ApiSearchProvider implements vscode.WebviewViewProvider, vscode.Dis
                 );
                 break;
             }
+            case 'insert': {
+                // 一键插入：把搜索结果写回编辑器光标处
+                const name = str(msg.name);
+                if (!name) {
+                    break;
+                }
+                const paramNames = Array.isArray(msg.parameters)
+                    ? msg.parameters.filter((p): p is string => typeof p === 'string')
+                    : [];
+                this._handleInsert(
+                    name, str(msg.kind), str(msg.className), paramNames,
+                );
+                break;
+            }
             case 'getIds':
                 // 仅在版本过期时重新推送
                 this._sendIdData();
                 break;
         }
+    }
+
+    /** 把 API 调用骨架插入到当前编辑器光标处；无编辑器时提示 */
+    private _handleInsert(
+        name: string,
+        kind: string,
+        className: string,
+        paramNames: string[],
+    ): void {
+        const editor = vscode.window.activeTextEditor;
+        if (!editor) {
+            void vscode.window.showWarningMessage('MiniWorld API：请先打开一个 Lua 文件再插入');
+            return;
+        }
+        const snippet = buildInsertSnippet(name, kind, className, paramNames);
+        if (!snippet) {
+            return;
+        }
+        void editor.insertSnippet(new vscode.SnippetString(snippet), editor.selection).then(
+            () => { void vscode.window.showInformationMessage(`已插入: ${name}`); },
+            error => { console.warn('插入失败', error); },
+        );
     }
 
     private _sendInitData(): void {
