@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 
 import { COMPLETION_MODE_SETTING, getCompletionMode } from './completionMode';
-import { cached, sourceOf } from './documentCache';
+import { cached } from './documentCache';
 
 /** 3.0 组件方法声明文件（2.0 无独立 Component 声明，故仅 3.0 支持） */
 const COMPONENT_FILE_30 = path.join('declarations', '3.0', 'MNComponent.d.lua');
@@ -115,8 +115,9 @@ function scriptTablesOf(document: vscode.TextDocument): Set<string> {
 }
 
 /** 识别光标前 `<脚本表>[.:]` 的接收者，返回脚本表名 */
-function scriptTableReceiverBefore(document: vscode.TextDocument, offset: number): string | null {
-    const before = sourceOf(document).substring(0, offset);
+function scriptTableReceiverBefore(document: vscode.TextDocument, position: vscode.Position): string | null {
+    // 只看光标所在行：补全只需匹配紧邻的 `接收者.`，无需复制整份源码前缀
+    const before = document.lineAt(position.line).text.substring(0, position.character);
     const match = /([A-Za-z_]\w*)\s*[.:]$/.exec(before);
     if (!match) {
         return null;
@@ -134,7 +135,7 @@ function componentMethodAt(document: vscode.TextDocument, position: vscode.Posit
     if (!methods.has(method)) {
         return null;
     }
-    const before = sourceOf(document).substring(0, document.offsetAt(wordRange.start));
+    const before = document.lineAt(wordRange.start.line).text.substring(0, wordRange.start.character);
     const match = /([A-Za-z_]\w*)\s*[.:]$/.exec(before);
     if (!match || !scriptTablesOf(document).has(match[1])) {
         return null;
@@ -191,8 +192,7 @@ export function registerScriptTable(context: vscode.ExtensionContext): vscode.Di
                     if (!isActive()) {
                         return undefined;
                     }
-                    const offset = document.offsetAt(position);
-                    if (!scriptTableReceiverBefore(document, offset)) {
+                    if (!scriptTableReceiverBefore(document, position)) {
                         return undefined;
                     }
                     const items: vscode.CompletionItem[] = [];

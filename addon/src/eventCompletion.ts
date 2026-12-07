@@ -201,12 +201,15 @@ export function findEnclosingFunctionInLines(
     return null;
 }
 
-/** 找到光标所在（最近的）命名函数及其参数名 */
+/** 找到光标所在（最近的）命名函数及其参数名。
+ * 按行缓存：补全 / 代码动作 / 悬浮三个 provider 常在同一行反复触发，
+ * 向上块配平扫描无需每次重做（文档版本变化后快照自动失效）。 */
 function findEnclosingFunction(
     document: vscode.TextDocument,
     position: vscode.Position,
 ): { name: string; params: string[]; line: number } | null {
-    return findEnclosingFunctionInLines(linesOf(document), position.line);
+    return cached(document, `enclosingFn:${position.line}`, snapshot =>
+        findEnclosingFunctionInLines(snapshot.lines, position.line));
 }
 
 /** 找到函数注解应插入的行（已有连续 --- 注释则插在注释块末尾） */
