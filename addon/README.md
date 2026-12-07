@@ -2,10 +2,22 @@
 
 ![VS Code](https://img.shields.io/badge/VS%20Code-^1.125.0-blue)
 ![Lua](https://img.shields.io/badge/Lua-5.1%2B-yellow)
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/UU-cmyk.miniworld-api-desc?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=UU-cmyk.miniworld-api-desc)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/UU-cmyk.miniworld-api-desc?label=installs)](https://marketplace.visualstudio.com/items?itemName=UU-cmyk.miniworld-api-desc)
 
 A VS Code extension providing Lua type declarations, API search, and event completion for MiniWorld UGC development.
 
 ## English
+
+### Install from Marketplace
+
+The extension is published on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=UU-cmyk.miniworld-api-desc). Search for `MiniWorld API Description` in the Extensions view, or install it with:
+
+```bash
+code --install-extension UU-cmyk.miniworld-api-desc
+```
+
+A `.vsix` build is also available from [GitHub Releases](https://github.com/UU-cmyk/MiniWorld-API-Desc/releases) for offline installation.
 
 ### Features
 
@@ -77,6 +89,16 @@ The extension completes events in relevant contexts such as `ScriptSupportEvent(
 为《迷你世界》UGC 开发提供 Lua 类型声明、API 搜索和事件补全的 VS Code 扩展。
 
 ## 中文
+
+### 从插件商店安装
+
+扩展已发布到 [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=UU-cmyk.miniworld-api-desc)。在 VS Code 扩展面板搜索 `MiniWorld API Description` 即可安装，或执行：
+
+```bash
+code --install-extension UU-cmyk.miniworld-api-desc
+```
+
+也可以从 [GitHub Releases](https://github.com/UU-cmyk/MiniWorld-API-Desc/releases) 下载 `.vsix` 离线安装。
 
 ### 功能
 

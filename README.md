@@ -9,6 +9,8 @@
 ![License](https://img.shields.io/github/license/LK-cmyk/MiniWorld-API-Desc)
 ![VS Code](https://img.shields.io/badge/VS%20Code-^1.125.0-blue)
 ![Lua](https://img.shields.io/badge/Lua-5.1%2B-yellow)
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/UU-cmyk.miniworld-api-desc?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=UU-cmyk.miniworld-api-desc)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/UU-cmyk.miniworld-api-desc?label=installs)](https://marketplace.visualstudio.com/items?itemName=UU-cmyk.miniworld-api-desc)
 <br>
 
 ![UGC 3.0](https://img.shields.io/badge/UGC-3.0-blue)
@@ -71,7 +73,17 @@ MiniWorld API Description 是一个 VS Code 扩展，主要用于：
 
 ### 安装方式
 
-1. 下载发布的 `.vsix` 包
+**方式一：从 VS Code 插件商店安装（推荐）**
+
+扩展已发布到 [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=UU-cmyk.miniworld-api-desc)。在 VS Code 扩展面板搜索 `MiniWorld API Description` 即可安装，或执行：
+
+```bash
+code --install-extension UU-cmyk.miniworld-api-desc
+```
+
+**方式二：VSIX 离线安装**
+
+1. 从 [GitHub Releases](https://github.com/UU-cmyk/MiniWorld-API-Desc/releases) 下载发布的 `.vsix` 包
 2. 在 VS Code 中执行：Extensions → `···` → `Install from VSIX...`
 3. 选择下载的文件安装
 

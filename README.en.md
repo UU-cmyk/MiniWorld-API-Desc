@@ -9,6 +9,8 @@ MiniWorld UGC Lua API declaration library, code completion plugin, and supportin
 ![License](https://img.shields.io/github/license/LK-cmyk/MiniWorld-API-Desc)
 ![VS Code](https://img.shields.io/badge/VS%20Code-^1.125.0-blue)
 ![Lua](https://img.shields.io/badge/Lua-5.1%2B-yellow)
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/UU-cmyk.miniworld-api-desc?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=UU-cmyk.miniworld-api-desc)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/UU-cmyk.miniworld-api-desc?label=installs)](https://marketplace.visualstudio.com/items?itemName=UU-cmyk.miniworld-api-desc)
 <br>
 
 ![UGC 3.0](https://img.shields.io/badge/UGC-3.0-blue)
@@ -69,7 +71,17 @@ There is a command to clear ID data cache so the extension can re-download and r
 
 ### Install
 
-1. Download the published `.vsix` package
+**From the VS Code Marketplace (recommended)**
+
+The extension is published on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=UU-cmyk.miniworld-api-desc). Search for `MiniWorld API Description` in the Extensions view, or install it with:
+
+```bash
+code --install-extension UU-cmyk.miniworld-api-desc
+```
+
+**Offline VSIX install**
+
+1. Download a `.vsix` from [GitHub Releases](https://github.com/UU-cmyk/MiniWorld-API-Desc/releases)
 2. In VS Code, open Extensions → `···` → `Install from VSIX...`
 3. Select the file and install it
 
