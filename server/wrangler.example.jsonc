@@ -9,6 +9,22 @@
 		}
 	],
 	"compatibility_date": "2026-08-05",
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "RATE_LIMITER",
+				"class_name": "RateLimiter"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["RateLimiter"]
+		}
+	],
+	// 只用自定义域对外服务（WAF 规则需要挂在自己的 zone 上）
+	"workers_dev": false,
 	"observability": {
 		"enabled": true
 	},
