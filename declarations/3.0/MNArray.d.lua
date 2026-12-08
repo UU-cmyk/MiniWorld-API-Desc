@@ -223,3 +223,17 @@ end
 function Data.Array:IncreasesValue(varId, playerId, value, index)
     return true
 end
+
+--- 创建临时数组
+--- @param varType number @变量类型
+--- @param data table @初始数据
+--- @return table @临时数组
+function Data.Array:CreateTmpArray(varType, data) return {} end
+
+--- 判断两个数组是否有交集(按标签)
+--- @param strsA table @数组A的标签列表
+--- @param mathcmode number @匹配模式
+--- @param strsB table @数组B的标签列表
+--- @param bexactmatch boolean @是否精确匹配
+--- @return boolean @是否存在交集
+function Data.Array:HasIntersectionByTags(strsA, mathcmode, strsB, bexactmatch) return false end

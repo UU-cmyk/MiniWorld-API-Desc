@@ -480,3 +480,74 @@ function World:GetDateFromTime(number, enum) return 0 end
 --- @param worldId? number|nil @世界ID
 --- @return table|nil @生物生成密度表, biometype < 0: {[biomeId]={{id, weight}}}, biometype > 0: {{id, weight}}
 function World:GetWorldCreateMobRule(biomeType, worldId) return {} end
+
+--- 获取当前地图ID
+--- @return number @当前地图ID
+function World:GetCurMapId() return 0 end
+
+--- 从指定位置发射特效
+--- @param posbegin table @起始位置坐标
+--- @param emitid number @发射物ID
+--- @param shooter number @射击者对象ID
+--- @return boolean @是否发射成功
+function World:EmitByPosition(posbegin, emitid, shooter) return true end
+
+--- 从指定位置向目标对象发射特效
+--- @param posbegin table @起始位置坐标
+--- @param emitid number @发射物ID
+--- @param objid number @目标对象ID
+--- @param shooter number @射击者对象ID
+--- @return boolean @是否发射成功
+function World:EmitByPositionTarget(posbegin, emitid, objid, shooter) return true end
+
+--- 从指定位置向目标位置发射特效
+--- @param posbegin table @起始位置坐标
+--- @param emitid number @发射物ID
+--- @param targetPos table @目标位置坐标
+--- @param shooter number @射击者对象ID
+--- @return boolean @是否发射成功
+function World:EmitByPositionTargetPos(posbegin, emitid, targetPos, shooter) return true end
+
+--- 转换时间戳为完整时间字符串
+--- @param time number @时间戳
+--- @return string @时间字符串
+function World:GetDateStringFromTime(time) return "" end
+
+--- 获取完整服务器时间字符串
+--- @return string @服务器时间字符串
+function World:GetServerDateString() return "" end
+
+--- 转换完整时间字符串为时间戳
+--- @param date_str string @时间字符串
+--- @return number @时间戳
+function World:GetTimeFromDateString(date_str) return 0 end
+
+--- 在指定位置播放粒子特效
+--- @param x number @X坐标
+--- @param y number @Y坐标
+--- @param z number @Z坐标
+--- @param particleId number @粒子特效ID
+--- @param scale number @特效缩放
+--- @param ptime number @持续时间(秒)
+--- @param bUsePlayerViewRange boolean @是否使用玩家可视范围
+--- @param worldId number @世界ID
+--- @return boolean @是否播放成功
+function World:PlayParticleEffect(x, y, z, particleId, scale, ptime, bUsePlayerViewRange, worldId) return true end
+
+--- 设置指定位置粒子特效的缩放
+--- @param x number @X坐标
+--- @param y number @Y坐标
+--- @param z number @Z坐标
+--- @param particleId number @粒子特效ID
+--- @param scale number @缩放比例
+--- @return boolean @是否设置成功
+function World:SetParticleEffectScale(x, y, z, particleId, scale) return true end
+
+--- 停止指定位置的粒子特效
+--- @param x number @X坐标
+--- @param y number @Y坐标
+--- @param z number @Z坐标
+--- @param particleId number @粒子特效ID
+--- @param worldId number @世界ID
+--- @return boolean @是否停止成功
+function World:StopParticleEffectOnPos(x, y, z, particleId, worldId) return true end

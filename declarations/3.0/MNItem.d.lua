@@ -198,3 +198,8 @@ function Item:GetGridAttr(objId, attrType) return 0 end
 --- @return table @道具的标签组
 --- @param itemId number|string @道具定义ID/道具预制ID
 function Item:GetTags(itemId) return {} end
+
+--- 根据实例ID获取物品资源ID
+--- @param instId number @物品实例ID
+--- @return number @资源ID
+function Item:GetResIdByInstanceId(instId) return 0 end

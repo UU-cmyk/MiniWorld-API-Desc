@@ -271,3 +271,24 @@ function Backpack:GetGridAttr(playerid, gridid, attr) return 0 end
 --- @param value number @属性值
 --- @return boolean @是否成功
 function Backpack:SetGridAttr(playerid, gridid, attr, value) return true end
+
+--- 获取快捷栏指定类型的空格子列表
+--- @param playerid number @玩家ID
+--- @param bartype number @快捷栏类型
+--- @return table @空格子索引列表
+function Backpack:GetBackpackBarEmptyGridList(playerid, bartype) return {} end
+
+--- 设置快捷栏指定道具上播放特效
+--- @param playerid number @玩家ID
+--- @param itemid number @道具ID
+--- @param effectid number @特效ID
+--- @param scale number @缩放比例
+--- @return boolean @是否播放成功
+function Backpack:PlayShortCutItemEffect(playerid, itemid, effectid, scale) return true end
+
+--- 设置手持栏道具上播放特效
+--- @param playerid number @玩家ID
+--- @param effectid number @特效ID
+--- @param scale number @缩放比例
+--- @return boolean @是否播放成功
+function Backpack:PlayShortCutIxEffect(playerid, effectid, scale) return true end

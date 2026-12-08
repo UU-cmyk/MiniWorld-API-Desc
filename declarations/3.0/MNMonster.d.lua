@@ -76,3 +76,9 @@ function Monster:GetTags(actorId) return {} end
 --- @param actorId number|string @生物类型ID
 --- @return string|nil @生物名称
 function Monster:GetMonsterDefName(actorId) return "" end
+
+--- 设置AI是否生效
+--- @param objid number @生物对象ID
+--- @param active boolean @是否生效
+--- @return boolean @是否设置成功
+function Monster:SetAIActive(objid, active) return true end

@@ -227,3 +227,23 @@ function Block:SetBlockTextureColor(blockId, color, alpha, slotindex) return tru
 --- @param worldId? number|nil @星球ID(缺省参数，默认当前主机所在星球)
 --- @return boolean @操作是否成功
 function Block:SetBlockSwitchStatus(x, y, z, isActive, worldId) return true end
+
+--- 设置blockalldata 更新+通知
+--- @param x number @X坐标
+--- @param y number @Y坐标
+--- @param z number @Z坐标
+--- @param blockid number @方块ID
+--- @param data number @方块数据
+--- @param worldId number @世界ID
+--- @param btrigger boolean @是否触发更新
+--- @return boolean @是否设置成功
+function Block:SetBlockAll(x, y, z, blockid, data, worldId, btrigger) return true end
+
+--- 设置方块的开关状态
+--- @param x number @X坐标
+--- @param y number @Y坐标
+--- @param z number @Z坐标
+--- @param isactive boolean @是否激活
+--- @param worldId number @世界ID
+--- @return boolean @是否设置成功
+function Block:SetBlockSwichState(x, y, z, isactive, worldId) return true end

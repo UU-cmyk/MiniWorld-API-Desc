@@ -561,3 +561,13 @@ function CustomUI:SetBeaconMargin(playerId, uiId, elementId, rectMinX, rectMinY,
 --- @param speed number @动画播放速度(`0` ~ `1`)
 --- @return boolean @成功返回True, 失败返回False
 function CustomUI:SetLoaderModelAct(playerId, uiId, elementId, animId, playMode, speed) return true end
+
+--- 设置进度条数据
+--- @param playerid number @玩家ID
+--- @param uiid number @UIID
+--- @param elementid string @元件ID
+--- @param min number @最小值
+--- @param max number @最大值
+--- @param value number @当前值
+--- @return boolean @是否设置成功
+function CustomUI:SetProgressBarData(playerid, uiid, elementid, min, max, value) return true end

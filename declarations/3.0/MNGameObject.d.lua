@@ -60,3 +60,18 @@ function GameObject:Destroy(objId) return true end
 function GetObjectPrefab(objId)
     return "" or 0, 0
 end
+
+--- 根据ID查找星球对象
+--- @param id number @星球对象ID
+--- @return number @星球地图ID
+function GameObject:FindPlanet(id) return 0 end
+
+--- 获取对象的实例ID
+--- @param uuid string @对象UUID
+--- @return string @实例ID
+function GameObject:GetObjInstanceID(uuid) return "" end
+
+--- 获取对象的预制体ID
+--- @param objId number @对象ID
+--- @return number @预制体ID
+function GameObject:GetObjectPrefab(objId) return 0 end

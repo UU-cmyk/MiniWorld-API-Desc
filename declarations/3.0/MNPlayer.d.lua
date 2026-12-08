@@ -487,3 +487,29 @@ function Player:EnterGunState(objid, state) return true end
 --- @param state number @枪械状态(GunActionState)
 --- @return boolean @是否设置成功
 function Player:LevelGunState(objid, state) return true end
+
+--- 获取玩家特殊属性的状态
+--- @param objid number @玩家对象ID
+--- @param actionattr number @行为属性(ActionAttr)
+--- @return boolean @属性状态
+function Player:CheckActionAttrState(objid, actionattr) return false end
+
+--- 获取当前所用快捷栏键
+--- @param objid number @玩家对象ID
+--- @return number @快捷栏键
+function Player:GetCurShotcut(objid) return 0 end
+
+--- 登上、脱离载具
+--- @param playerid number @玩家ID
+--- @param objid number @载具对象ID
+--- @param bctrl boolean @是否控制载具
+--- @return boolean @是否成功
+function Player:MountActor(playerid, objid, bctrl) return true end
+
+--- 使玩家使用当前道具
+--- @param objid number @玩家对象ID
+--- @param itemid number @道具ID
+--- @param status number @使用状态
+--- @param onshift boolean @是否Shift使用
+--- @return boolean @是否使用成功
+function Player:UseItem(objid, itemid, status, onshift) return true end

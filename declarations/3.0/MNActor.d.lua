@@ -468,3 +468,100 @@ function Actor:ClearTags(objid) return true end
 --- @param breplay boolean @是否重新播放(默认false)
 --- @return boolean @是否播放成功
 function Actor:PlayAnimByObj(objidA, objidB, breplay) return true end
+
+--- 向射击者发射特效
+--- @param objid number @射击者对象ID
+--- @param emitid number @发射物ID
+--- @return boolean @是否发射成功
+function Actor:EmitByShooter(objid, emitid) return true end
+
+--- 向目标对象发射特效
+--- @param objidA number @射击者对象ID
+--- @param emitid number @发射物ID
+--- @param objidB number @目标对象ID
+--- @return boolean @是否发射成功
+function Actor:EmitByShooterTarget(objidA, emitid, objidB) return true end
+
+--- 向目标位置发射特效
+--- @param objid number @射击者对象ID
+--- @param emitid number @发射物ID
+--- @param targetPos table @目标位置坐标
+--- @return boolean @是否发射成功
+function Actor:EmitByShooterTargetPos(objid, emitid, targetPos) return true end
+
+--- 获取生物行为属性状态
+--- @param objid number @对象ID
+--- @param actionattr number @行为属性(ActionAttr)
+--- @return boolean @属性状态
+function Actor:GetActionAttrState(objid, actionattr) return false end
+
+--- 获取角色的朝向
+--- @param objid number @对象ID
+--- @param itype number @方向类型
+--- @return number @朝向值
+function Actor:GetActorDir(objid, itype) return 0 end
+
+--- 获取生物基础状态
+--- @param objid number @对象ID
+--- @param actionattr number @基础状态类型
+--- @return number @状态值
+function Actor:GetCmpBaseState(objid, actionattr) return 0 end
+
+--- 获取当前所在的地图ID
+--- @param objid number @对象ID
+--- @return number @地图ID
+function Actor:GetCurMapId(objid) return 0 end
+
+--- 获取对象的定义ID
+--- @param objid number @对象ID
+--- @return number @定义ID
+function Actor:GetDefID(objid) return 0 end
+
+--- 判断对象是否存在
+--- @param objid number @对象ID
+--- @return boolean @对象是否存在
+function Actor:HasActor(objid) return false end
+
+--- 在指定对象身上播放粒子特效
+--- @param objid number @对象ID
+--- @param particleId number @粒子特效ID
+--- @param scale number @特效缩放
+--- @param ptme number @持续时间(秒)
+--- @return boolean @是否播放成功
+function Actor:PlayBodyEffectById(objid, particleId, scale, ptme) return true end
+
+--- 设置生物行为属性状态
+--- @param objid number @对象ID
+--- @param actionattr number @行为属性(ActionAttr)
+--- @param switch boolean @是否开启
+--- @return boolean @是否设置成功
+function Actor:SetActionAttrState(objid, actionattr, switch) return true end
+
+--- 设置指定对象身上的特效大小
+--- @param objid number @对象ID
+--- @param particleId number @粒子特效ID
+--- @param scale number @缩放比例
+--- @return boolean @是否设置成功
+function Actor:SetBodyEffectScale(objid, particleId, scale) return true end
+
+--- 设置生物基础状态
+--- @param objid number @对象ID
+--- @param actionattr number @基础状态类型
+--- @param switch boolean @是否开启
+--- @return boolean @是否设置成功
+function Actor:SetCmpBaseState(objid, actionattr, switch) return true end
+
+--- 设置角色的坐骑属性
+--- @param objid number @对象ID
+--- @param isRote boolean @是否可旋转
+--- @param isPlayerContrl boolean @是否由玩家控制
+--- @param isCloseAI boolean @是否关闭AI
+--- @return boolean @是否设置成功
+function Actor:SetMountActorAttr(objid, isRote, isPlayerContrl, isCloseAI) return true end
+
+--- 触发角色技能回调
+--- @param objid number @对象ID
+--- @param skillName string @技能名称
+--- @param growPatchName string @成长补丁名称
+--- @return boolean @是否触发成功
+function Actor:TriggerSkillCall(objid, skillName, growPatchName) return true end

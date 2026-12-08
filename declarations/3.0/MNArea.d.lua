@@ -194,3 +194,12 @@ function Area:CheckRangeCanPlace(posbeg, posend, blockid) return true end
 --- @param actortype number @角色类型
 --- @return number,table @数量,角色数组
 function Area:GetRelativeActors(posbeg, posend, uin, relativing, actortype) return 0, {} end
+
+--- 根据长宽高创建矩形区域
+--- @param pos table @起始位置坐标
+--- @param lenx number @X方向长度
+--- @param leny number @Y方向长度
+--- @param lenz number @Z方向长度
+--- @param worldId number @世界ID
+--- @return number @区域ID
+function Area:CreateAreaRectByLen(pos, lenx, leny, lenz, worldId) return 0 end
