@@ -1794,6 +1794,20 @@ end
 function Data.Array:IncreasesValue(varId, playerId, value, index)
     return true
 end
+
+--- 创建临时数组
+--- varType number 变量类型
+--- data table 初始数据
+--- table 临时数组
+function Data.Array:CreateTmpArray(varType, data) return {} end
+
+--- 判断两个数组是否有交集(按标签)
+--- strsA table 数组A的标签列表
+--- mathcmode number 匹配模式
+--- strsB table 数组B的标签列表
+--- bexactmatch boolean 是否精确匹配
+--- boolean 是否存在交集
+function Data.Array:HasIntersectionByTags(strsA, mathcmode, strsB, bexactmatch) return false end
 --- Component
 --- 组件管理接口 Component
 local Component = {}
@@ -2946,6 +2960,77 @@ function World:GetDateFromTime(number, enum) return 0 end
 --- worldId? number|nil 世界ID
 --- table|nil 生物生成密度表, biometype < 0: {[biomeId]={{id, weight}}}, biometype > 0: {{id, weight}}
 function World:GetWorldCreateMobRule(biomeType, worldId) return {} end
+
+--- 获取当前地图ID
+--- number 当前地图ID
+function World:GetCurMapId() return 0 end
+
+--- 从指定位置发射特效
+--- posbegin table 起始位置坐标
+--- emitid number 发射物ID
+--- shooter number 射击者对象ID
+--- boolean 是否发射成功
+function World:EmitByPosition(posbegin, emitid, shooter) return true end
+
+--- 从指定位置向目标对象发射特效
+--- posbegin table 起始位置坐标
+--- emitid number 发射物ID
+--- objid number 目标对象ID
+--- shooter number 射击者对象ID
+--- boolean 是否发射成功
+function World:EmitByPositionTarget(posbegin, emitid, objid, shooter) return true end
+
+--- 从指定位置向目标位置发射特效
+--- posbegin table 起始位置坐标
+--- emitid number 发射物ID
+--- targetPos table 目标位置坐标
+--- shooter number 射击者对象ID
+--- boolean 是否发射成功
+function World:EmitByPositionTargetPos(posbegin, emitid, targetPos, shooter) return true end
+
+--- 转换时间戳为完整时间字符串
+--- time number 时间戳
+--- string 时间字符串
+function World:GetDateStringFromTime(time) return "" end
+
+--- 获取完整服务器时间字符串
+--- string 服务器时间字符串
+function World:GetServerDateString() return "" end
+
+--- 转换完整时间字符串为时间戳
+--- date_str string 时间字符串
+--- number 时间戳
+function World:GetTimeFromDateString(date_str) return 0 end
+
+--- 在指定位置播放粒子特效
+--- x number X坐标
+--- y number Y坐标
+--- z number Z坐标
+--- particleId number 粒子特效ID
+--- scale number 特效缩放
+--- ptime number 持续时间(秒)
+--- bUsePlayerViewRange boolean 是否使用玩家可视范围
+--- worldId number 世界ID
+--- boolean 是否播放成功
+function World:PlayParticleEffect(x, y, z, particleId, scale, ptime, bUsePlayerViewRange, worldId) return true end
+
+--- 设置指定位置粒子特效的缩放
+--- x number X坐标
+--- y number Y坐标
+--- z number Z坐标
+--- particleId number 粒子特效ID
+--- scale number 缩放比例
+--- boolean 是否设置成功
+function World:SetParticleEffectScale(x, y, z, particleId, scale) return true end
+
+--- 停止指定位置的粒子特效
+--- x number X坐标
+--- y number Y坐标
+--- z number Z坐标
+--- particleId number 粒子特效ID
+--- worldId number 世界ID
+--- boolean 是否停止成功
+function World:StopParticleEffectOnPos(x, y, z, particleId, worldId) return true end
 --- 回调设置kv数据
 --- varId string 排行榜/排行榜变量ID
 --- playerId? number|nil 玩家uin(全局变量传nil)
@@ -3347,6 +3432,26 @@ function Block:SetBlockTextureColor(blockId, color, alpha, slotindex) return tru
 --- worldId? number|nil 星球ID(缺省参数，默认当前主机所在星球)
 --- boolean 操作是否成功
 function Block:SetBlockSwitchStatus(x, y, z, isActive, worldId) return true end
+
+--- 设置blockalldata 更新+通知
+--- x number X坐标
+--- y number Y坐标
+--- z number Z坐标
+--- blockid number 方块ID
+--- data number 方块数据
+--- worldId number 世界ID
+--- btrigger boolean 是否触发更新
+--- boolean 是否设置成功
+function Block:SetBlockAll(x, y, z, blockid, data, worldId, btrigger) return true end
+
+--- 设置方块的开关状态
+--- x number X坐标
+--- y number Y坐标
+--- z number Z坐标
+--- isactive boolean 是否激活
+--- worldId number 世界ID
+--- boolean 是否设置成功
+function Block:SetBlockSwichState(x, y, z, isactive, worldId) return true end
 --- GameObject
 --- 对象模块管理接口 - GameObject
 local GameObject = {}
@@ -3405,6 +3510,21 @@ function GameObject:Destroy(objId) return true end
 function GetObjectPrefab(objId)
     return "" or 0, 0
 end
+
+--- 根据ID查找星球对象
+--- id number 星球对象ID
+--- number 星球地图ID
+function GameObject:FindPlanet(id) return 0 end
+
+--- 获取对象的实例ID
+--- uuid string 对象UUID
+--- string 实例ID
+function GameObject:GetObjInstanceID(uuid) return "" end
+
+--- 获取对象的预制体ID
+--- objId number 对象ID
+--- number 预制体ID
+function GameObject:GetObjectPrefab(objId) return 0 end
 --- Actor
 --- 角色模块管理接口 Actor
 local Actor = {}
@@ -3875,6 +3995,103 @@ function Actor:ClearTags(objid) return true end
 --- breplay boolean 是否重新播放(默认false)
 --- boolean 是否播放成功
 function Actor:PlayAnimByObj(objidA, objidB, breplay) return true end
+
+--- 向射击者发射特效
+--- objid number 射击者对象ID
+--- emitid number 发射物ID
+--- boolean 是否发射成功
+function Actor:EmitByShooter(objid, emitid) return true end
+
+--- 向目标对象发射特效
+--- objidA number 射击者对象ID
+--- emitid number 发射物ID
+--- objidB number 目标对象ID
+--- boolean 是否发射成功
+function Actor:EmitByShooterTarget(objidA, emitid, objidB) return true end
+
+--- 向目标位置发射特效
+--- objid number 射击者对象ID
+--- emitid number 发射物ID
+--- targetPos table 目标位置坐标
+--- boolean 是否发射成功
+function Actor:EmitByShooterTargetPos(objid, emitid, targetPos) return true end
+
+--- 获取生物行为属性状态
+--- objid number 对象ID
+--- actionattr number 行为属性(ActionAttr)
+--- boolean 属性状态
+function Actor:GetActionAttrState(objid, actionattr) return false end
+
+--- 获取角色的朝向
+--- objid number 对象ID
+--- itype number 方向类型
+--- number 朝向值
+function Actor:GetActorDir(objid, itype) return 0 end
+
+--- 获取生物基础状态
+--- objid number 对象ID
+--- actionattr number 基础状态类型
+--- number 状态值
+function Actor:GetCmpBaseState(objid, actionattr) return 0 end
+
+--- 获取当前所在的地图ID
+--- objid number 对象ID
+--- number 地图ID
+function Actor:GetCurMapId(objid) return 0 end
+
+--- 获取对象的定义ID
+--- objid number 对象ID
+--- number 定义ID
+function Actor:GetDefID(objid) return 0 end
+
+--- 判断对象是否存在
+--- objid number 对象ID
+--- boolean 对象是否存在
+function Actor:HasActor(objid) return false end
+
+--- 在指定对象身上播放粒子特效
+--- objid number 对象ID
+--- particleId number 粒子特效ID
+--- scale number 特效缩放
+--- ptme number 持续时间(秒)
+--- boolean 是否播放成功
+function Actor:PlayBodyEffectById(objid, particleId, scale, ptme) return true end
+
+--- 设置生物行为属性状态
+--- objid number 对象ID
+--- actionattr number 行为属性(ActionAttr)
+--- switch boolean 是否开启
+--- boolean 是否设置成功
+function Actor:SetActionAttrState(objid, actionattr, switch) return true end
+
+--- 设置指定对象身上的特效大小
+--- objid number 对象ID
+--- particleId number 粒子特效ID
+--- scale number 缩放比例
+--- boolean 是否设置成功
+function Actor:SetBodyEffectScale(objid, particleId, scale) return true end
+
+--- 设置生物基础状态
+--- objid number 对象ID
+--- actionattr number 基础状态类型
+--- switch boolean 是否开启
+--- boolean 是否设置成功
+function Actor:SetCmpBaseState(objid, actionattr, switch) return true end
+
+--- 设置角色的坐骑属性
+--- objid number 对象ID
+--- isRote boolean 是否可旋转
+--- isPlayerContrl boolean 是否由玩家控制
+--- isCloseAI boolean 是否关闭AI
+--- boolean 是否设置成功
+function Actor:SetMountActorAttr(objid, isRote, isPlayerContrl, isCloseAI) return true end
+
+--- 触发角色技能回调
+--- objid number 对象ID
+--- skillName string 技能名称
+--- growPatchName string 成长补丁名称
+--- boolean 是否触发成功
+function Actor:TriggerSkillCall(objid, skillName, growPatchName) return true end
 --- Player
 --- 玩家模块管理接口 Player
 local Player = {}
@@ -4364,6 +4581,32 @@ function Player:EnterGunState(objid, state) return true end
 --- state number 枪械状态(GunActionState)
 --- boolean 是否设置成功
 function Player:LevelGunState(objid, state) return true end
+
+--- 获取玩家特殊属性的状态
+--- objid number 玩家对象ID
+--- actionattr number 行为属性(ActionAttr)
+--- boolean 属性状态
+function Player:CheckActionAttrState(objid, actionattr) return false end
+
+--- 获取当前所用快捷栏键
+--- objid number 玩家对象ID
+--- number 快捷栏键
+function Player:GetCurShotcut(objid) return 0 end
+
+--- 登上、脱离载具
+--- playerid number 玩家ID
+--- objid number 载具对象ID
+--- bctrl boolean 是否控制载具
+--- boolean 是否成功
+function Player:MountActor(playerid, objid, bctrl) return true end
+
+--- 使玩家使用当前道具
+--- objid number 玩家对象ID
+--- itemid number 道具ID
+--- status number 使用状态
+--- onshift boolean 是否Shift使用
+--- boolean 是否使用成功
+function Player:UseItem(objid, itemid, status, onshift) return true end
 --- Monster
 --- 生物模块管理接口 Monster
 local Monster = {}
@@ -4442,6 +4685,12 @@ function Monster:GetTags(actorId) return {} end
 --- actorId number|string 生物类型ID
 --- string|nil 生物名称
 function Monster:GetMonsterDefName(actorId) return "" end
+
+--- 设置AI是否生效
+--- objid number 生物对象ID
+--- active boolean 是否生效
+--- boolean 是否设置成功
+function Monster:SetAIActive(objid, active) return true end
 --- Area
 --- 区域模块管理接口 Area
 local Area = {}
@@ -4638,6 +4887,15 @@ function Area:CheckRangeCanPlace(posbeg, posend, blockid) return true end
 --- actortype number 角色类型
 --- number,table 数量,角色数组
 function Area:GetRelativeActors(posbeg, posend, uin, relativing, actortype) return 0, {} end
+
+--- 根据长宽高创建矩形区域
+--- pos table 起始位置坐标
+--- lenx number X方向长度
+--- leny number Y方向长度
+--- lenz number Z方向长度
+--- worldId number 世界ID
+--- number 区域ID
+function Area:CreateAreaRectByLen(pos, lenx, leny, lenz, worldId) return 0 end
 --- Buff
 --- 状态模块管理接口 Buff
 local Buff = {}
@@ -4914,6 +5172,11 @@ function Item:GetGridAttr(objId, attrType) return 0 end
 --- table 道具的标签组
 --- itemId number|string 道具定义ID/道具预制ID
 function Item:GetTags(itemId) return {} end
+
+--- 根据实例ID获取物品资源ID
+--- instId number 物品实例ID
+--- number 资源ID
+function Item:GetResIdByInstanceId(instId) return 0 end
 --- Backpack
 --- 背包模块管理接口 Backpack
 local Backpack = {}
@@ -5187,6 +5450,27 @@ function Backpack:GetGridAttr(playerid, gridid, attr) return 0 end
 --- value number 属性值
 --- boolean 是否成功
 function Backpack:SetGridAttr(playerid, gridid, attr, value) return true end
+
+--- 获取快捷栏指定类型的空格子列表
+--- playerid number 玩家ID
+--- bartype number 快捷栏类型
+--- table 空格子索引列表
+function Backpack:GetBackpackBarEmptyGridList(playerid, bartype) return {} end
+
+--- 设置快捷栏指定道具上播放特效
+--- playerid number 玩家ID
+--- itemid number 道具ID
+--- effectid number 特效ID
+--- scale number 缩放比例
+--- boolean 是否播放成功
+function Backpack:PlayShortCutItemEffect(playerid, itemid, effectid, scale) return true end
+
+--- 设置手持栏道具上播放特效
+--- playerid number 玩家ID
+--- effectid number 特效ID
+--- scale number 缩放比例
+--- boolean 是否播放成功
+function Backpack:PlayShortCutIxEffect(playerid, effectid, scale) return true end
 --- Chat
 --- 消息模块管理接口 - Chat
 local Chat = {}
@@ -5198,6 +5482,12 @@ _G.Chat = Chat
 --- playerId number 玩家ID
 --- boolean 是否发送成功
 function Chat:SendSystemMsg(content, playerId) return true end
+
+--- 发送聊天消息(默认全部玩家)
+--- content string 消息内容
+--- playerID number 玩家ID(0表示所有玩家)
+--- boolean 是否发送成功
+function Chat:SendChat(content, playerID) return true end
 --- CustomUI
 --- 界面模块管理接口 - CustomUI
 local CustomUI = {}
@@ -5761,6 +6051,16 @@ function CustomUI:SetBeaconMargin(playerId, uiId, elementId, rectMinX, rectMinY,
 --- speed number 动画播放速度(`0` ~ `1`)
 --- boolean 成功返回True, 失败返回False
 function CustomUI:SetLoaderModelAct(playerId, uiId, elementId, animId, playMode, speed) return true end
+
+--- 设置进度条数据
+--- playerid number 玩家ID
+--- uiid number UIID
+--- elementid string 元件ID
+--- min number 最小值
+--- max number 最大值
+--- value number 当前值
+--- boolean 是否设置成功
+function CustomUI:SetProgressBarData(playerid, uiid, elementid, min, max, value) return true end
 --- Graphics
 --- 图形界面模块管理接口 Graphics
 local Graphics = {}
@@ -14328,3 +14628,236 @@ function Timeline:IsAllFinished(timelineId) return true end
 --- targetactorid any 事件中的目标生物类型
 --- toobjid any 事件中的目标对象
 --- eventworldid any 事件中星球
+--- CloudSever
+--- 云服数据存储接口 CloudSever
+local CloudSever = {}
+_G.CloudSever = CloudSever
+
+--- 获取数据表中指定键的列表
+--- libvarid string 数据表变量设计名
+--- key string 键名
+--- callback function 回调函数
+--- table 数据列表
+function CloudSever:GetDataListByKey(libvarid, key, callback) return {} end
+
+--- 获取当前云服房间ID
+--- string 房间ID
+function CloudSever:GetRoomID() return "" end
+
+--- 设置数据表中指定键的值
+--- libvarid string 数据表变量设计名
+--- key string 键名
+--- value any 值
+--- boolean 是否设置成功
+function CloudSever:SetDataListBykey(libvarid, key, value) return true end
+
+--- 设置数据表中指定键的值
+--- libvarid string 数据表变量设计名
+--- key string 键名
+--- value any 值
+--- boolean 是否设置成功
+function CloudSever:SetDataListValue(libvarid, key, value) return true end
+--- DisplayBoard
+--- 显示板管理接口 DisplayBoard
+local DisplayBoard = {}
+_G.DisplayBoard = DisplayBoard
+
+--- 根据配置在指定位置创建显示板
+--- pos table 位置坐标
+--- cfg table 显示板配置(由Gen*BoardCfg生成)
+--- offset table 偏移量
+--- rot table 旋转角度
+--- absoluteScale number 绝对缩放
+--- number 显示板对象ID
+function DisplayBoard:CreateByPos(pos, cfg, offset, rot, absoluteScale) return 0 end
+
+--- 生成自定义UI显示板配置
+--- CustomUi table 自定义UI配置
+--- table 显示板配置
+function DisplayBoard:GenCustomUIBoardCfg(CustomUi) return {} end
+
+--- 生成图片显示板配置
+--- image string 图片资源路径
+--- fillMode number 填充模式
+--- table 显示板配置
+function DisplayBoard:GenImgBoardCfg(image, fillMode) return {} end
+
+--- 生成进度条显示板配置
+--- minVal number 最小值
+--- maxVal number 最大值
+--- curVal number 当前值
+--- progressColor string 进度条颜色
+--- progressBgColor string 背景颜色
+--- progressBgColorType number 背景颜色类型
+--- direction number 进度条方向
+--- table 显示板配置
+function DisplayBoard:GenProgressBoardCfg(minVal, maxVal, curVal, progressColor, progressBgColor, progressBgColorType, direction) return {} end
+
+--- 生成文本显示板配置
+--- txt string 文本内容
+--- autoSize boolean 是否自动尺寸
+--- fontSize number 字体大小
+--- color string 文本颜色
+--- richText boolean 是否富文本
+--- table 显示板配置
+function DisplayBoard:GenTxtBoardCfg(txt, autoSize, fontSize, color, richText) return {} end
+
+--- 获取显示板颜色属性
+--- reportid number 回调ID
+--- playerid number 玩家ID
+--- objId number 显示板对象ID
+--- property number 属性类型
+--- string 颜色值
+function DisplayBoard:GetColor(reportid, playerid, objId, property) return "" end
+
+--- 获取显示板图片属性
+--- reportid number 回调ID
+--- playerid number 玩家ID
+--- objId number 显示板对象ID
+--- property number 属性类型
+--- string 图片资源
+function DisplayBoard:GetImage(reportid, playerid, objId, property) return "" end
+
+--- 获取显示板接口
+--- reportid number 回调ID
+--- playerid number 玩家ID
+--- objid number 显示板对象ID
+--- string 接口信息
+function DisplayBoard:GetInterface(reportid, playerid, objid) return "" end
+
+--- 获取显示板数值属性
+--- reportid number 回调ID
+--- playerid number 玩家ID
+--- objId number 显示板对象ID
+--- property number 属性类型
+--- number 数值
+function DisplayBoard:GetNumberAttr(reportid, playerid, objId, property) return 0 end
+
+--- 获取显示板文本内容
+--- reportid number 回调ID
+--- playerid number 玩家ID
+--- objId number 显示板对象ID
+--- string 文本内容
+function DisplayBoard:GetText(reportid, playerid, objId) return "" end
+
+--- 获取显示板类型
+--- reportid number 回调ID
+--- playerid number 玩家ID
+--- objid number 显示板对象ID
+--- number 显示板类型
+function DisplayBoard:GetType(reportid, playerid, objid) return 0 end
+
+--- 判断显示板是否可见
+--- reportid number 回调ID
+--- playerid number 玩家ID
+--- objid number 显示板对象ID
+--- boolean 是否可见
+function DisplayBoard:IsVisible(reportid, playerid, objid) return false end
+
+--- 根据配置替换显示板
+--- ishost boolean 是否主机执行
+--- playerid number 玩家ID
+--- objId number 显示板对象ID
+--- cfg table 显示板配置
+--- boolean 是否替换成功
+function DisplayBoard:ReplaceByCfg(ishost, playerid, objId, cfg) return true end
+
+--- 设置显示板颜色属性
+--- playerid number 玩家ID
+--- objId number 显示板对象ID
+--- property number 属性类型
+--- color string 颜色值
+--- boolean 是否设置成功
+function DisplayBoard:SetColor(playerid, objId, property, color) return true end
+
+--- 设置显示板图片属性
+--- playerid number 玩家ID
+--- objId number 显示板对象ID
+--- property number 属性类型
+--- image string 图片资源
+--- boolean 是否设置成功
+function DisplayBoard:SetImage(playerid, objId, property, image) return true end
+
+--- 设置显示板数值属性
+--- playerid number 玩家ID
+--- objId number 显示板对象ID
+--- property number 属性类型
+--- value number 数值
+--- boolean 是否设置成功
+function DisplayBoard:SetNumberAttr(playerid, objId, property, value) return true end
+
+--- 设置显示板文本内容
+--- playerid number 玩家ID
+--- objId number 显示板对象ID
+--- text string 文本内容
+--- boolean 是否设置成功
+function DisplayBoard:SetText(playerid, objId, text) return true end
+
+--- 设置显示板是否可见
+--- playerid number 玩家ID
+--- objid number 显示板对象ID
+--- visible boolean 是否可见
+--- boolean 是否设置成功
+function DisplayBoard:SetVisible(playerid, objid, visible) return true end
+
+--- 平滑改变显示板数值属性
+--- playerid number 玩家ID
+--- objid number 显示板对象ID
+--- property number 属性类型
+--- time number 变化时间(秒)
+--- ptype number 变化曲线类型
+--- value number 目标数值
+--- boolean 是否设置成功
+function DisplayBoard:SmoothChangeAttr(playerid, objid, property, time, ptype, value) return true end
+--- Listen
+--- 监听参数管理接口 Listen
+local Listen = {}
+_G.Listen = Listen
+
+--- 添加图文信息监听触发器参数
+--- objid number 刷新的对象ID
+--- funcs table 回调方法列表
+--- param table 参数信息
+--- boolean 是否添加成功
+function Listen:AddGraphicsListenParam(objid, funcs, param) return true end
+--- OfficeUtils
+--- 办公工具接口 OfficeUtils
+local OfficeUtils = {}
+_G.OfficeUtils = OfficeUtils
+
+--- 获取商城道具信息
+--- itype number 道具类型
+--- itemid number 道具ID
+--- table 道具信息
+function OfficeUtils:GetShopItemInfo(itype, itemid) return {} end
+--- Planet
+--- 星球管理接口 Planet
+local Planet = {}
+_G.Planet = Planet
+
+--- 创建星球
+--- prefabId number 星球预制体ID
+--- pos table 位置坐标
+--- ttlSec number 存在时间(秒)
+--- number 星球地图ID
+function Planet:CreatePlanet(prefabId, pos, ttlSec) return 0 end
+
+--- 预加载星球
+--- prefabId number 星球预制体ID
+--- pos table 位置坐标
+--- ttlSec number 存在时间(秒)
+--- number 星球地图ID
+function Planet:PreloadPlanet(prefabId, pos, ttlSec) return 0 end
+
+--- 释放预加载的星球
+--- mapId number 星球地图ID
+--- pos table 位置坐标
+--- boolean 是否释放成功
+function Planet:ReleasePreloadedPlanet(mapId, pos) return true end
+
+--- 传送玩家到星球
+--- uin number 玩家Uin
+--- prefabId number 星球预制体ID
+--- pos table 位置坐标
+--- boolean 是否传送成功
+function Planet:TeleportToPlanet(uin, prefabId, pos) return true end

@@ -4,7 +4,7 @@
   "displayName": "MiniWorld API Description",
   "description": "MiniWorld API Description",
   "icon": "img/addon-icon.png",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "license": "MIT",
   "repository": {
     "type": "git",
